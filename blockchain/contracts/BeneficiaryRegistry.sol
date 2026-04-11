@@ -93,8 +93,12 @@ contract BeneficiaryRegistry is AccessControl, ReentrancyGuard {
         string calldata _idHash
     ) external onlyRole(ADMIN_ROLE) {
         require(_wallet != address(0), "Invalid address");
-        require(beneficiaries[_wallet].wallet == address(0), "Already registered");
         require(bytes(_name).length > 0, "Name required");
+        
+        // If already registered, return silently to prevent RPC gas errors on duplicate clicks
+        if (beneficiaries[_wallet].wallet != address(0)) {
+            return;
+        }
 
         beneficiaries[_wallet] = Beneficiary({
             wallet: _wallet,

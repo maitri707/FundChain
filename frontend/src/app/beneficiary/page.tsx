@@ -55,7 +55,7 @@ export default function BeneficiaryPage() {
     abi: ABIS.BeneficiaryRegistry,
     functionName: "getActiveAllocations",
     args: address ? [address] : undefined,
-    query: { enabled: !!address },
+    query: { enabled: !!address, refetchInterval: 2000 },
   }) as { data: any[] | undefined; refetch: () => void };
 
   const { data: allAllocations, refetch: refetchAllAllocations } = useReadContract({
@@ -63,7 +63,7 @@ export default function BeneficiaryPage() {
     abi: ABIS.BeneficiaryRegistry,
     functionName: "getAllocations",
     args: address ? [address] : undefined,
-    query: { enabled: !!address },
+    query: { enabled: !!address, refetchInterval: 2000 },
   }) as { data: any[] | undefined; refetch: () => void };
 
   const { data: beneficiaryInfo } = useReadContract({
@@ -71,13 +71,14 @@ export default function BeneficiaryPage() {
     abi: ABIS.BeneficiaryRegistry,
     functionName: "getBeneficiary",
     args: address ? [address] : undefined,
-    query: { enabled: !!address },
+    query: { enabled: !!address, refetchInterval: 2000 },
   }) as { data: any | undefined };
 
   const { data: txCount } = useReadContract({
     address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
     abi: ABIS.Treasury,
     functionName: "transactionCount",
+    query: { refetchInterval: 2000 },
   });
 
   /* local state */
@@ -100,7 +101,7 @@ export default function BeneficiaryPage() {
           args: [BigInt(id)],
         }) as any;
         names[id] = s.name;
-      } catch {}
+      } catch { }
     }
     setSchemeNames(names);
   }, [allAllocations, config]);
@@ -121,7 +122,7 @@ export default function BeneficiaryPage() {
             tx.to?.toLowerCase() === address?.toLowerCase()) {
           history.push(tx);
         }
-      } catch {}
+      } catch { }
     }
     setTxHistory(history);
   }, [txCount, address, config]);

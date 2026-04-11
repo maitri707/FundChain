@@ -68,14 +68,58 @@ export default function MerchantPage() {
     abi: ABIS.MerchantRegistry,
     functionName: "getMerchant",
     args: address ? [address] : undefined,
+<<<<<<< HEAD
+    query: { enabled: !!address, refetchInterval: 2000 },
+  }) as { data: any | undefined; refetch: () => void };
+
+  const { data: txCount } = useReadContract({
+    address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
+    abi: ABIS.Treasury,
+    functionName: "transactionCount",
+    query: { refetchInterval: 2000 },
+  });
+
+  /* local state */
+  const [txHistory, setTxHistory] = useState<any[]>([]);
+  const [claimConfirmOpen, setClaimConfirmOpen] = useState(false);
+  const [claimSuccess, setClaimSuccess] = useState(false);
+=======
     query: { enabled: !!address },
   }) as { data: any; refetch: () => void };
+>>>>>>> 5c3b65c05177c05fd64cb4caef74d6584cba6e32
 
   const { writeContract, data: hash, isPending, reset: resetWrite } = useWriteContract();
   const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash });
 
+<<<<<<< HEAD
+  /* fetch transaction history for this merchant */
+  const fetchTxHistory = useCallback(async () => {
+    if (!txCount || !address) return;
+    const count = Number(txCount);
+    const myTxs: any[] = [];
+    const start = Math.max(1, count - 49);
+    for (let i = start; i <= count; i++) {
+      try {
+        const tx = await readContract(config, {
+          address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
+          abi: ABIS.Treasury,
+          functionName: "getTransaction",
+          args: [BigInt(i)],
+        }) as any;
+        if (
+          tx.to?.toLowerCase() === address.toLowerCase() ||
+          tx.from?.toLowerCase() === address.toLowerCase()
+        ) {
+          myTxs.push(tx);
+        }
+      } catch { }
+    }
+    setTxHistory(myTxs.reverse());
+  }, [txCount, address, config]);
+=======
   /* local state */
   const [myClaims, setMyClaims] = useState<PendingClaim[]>([]);
+>>>>>>> 5c3b65c05177c05fd64cb4caef74d6584cba6e32
 
   /* bill submission flow */
   const [billOpen, setBillOpen] = useState(false);

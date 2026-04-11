@@ -150,32 +150,47 @@ export default function AdminPage() {
   const { address } = useAccount();
   const config = useConfig();
 
-  const { writeContract, data: hash, isPending, reset: resetWrite } = useWriteContract();
+  const { writeContract, data: hash, isPending, reset: resetWrite, error: txError } = useWriteContract();
   const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash });
+
+  // Expose detailed revert reasons to the UI instead of falling back to default MetaMask errors
+  useEffect(() => {
+    if (txError) {
+      console.error("WAGMI FULL ERROR:", txError);
+      const walkError = (err: any): any => err?.walk ? err.walk() : err;
+      const rootError = walkError(txError);
+      const reason = rootError?.cause?.reason || rootError?.details || txError.message || "Execution Reverted";
+      toast.error(`Smart Contract Error: ${reason}`, { duration: 8000 });
+    }
+  }, [txError]);
 
   /* reads */
   const { data: statsData, refetch: refetchStats } = useReadContract({
     address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
     abi: ABIS.Treasury,
     functionName: "getStats",
+    query: { refetchInterval: 2000 }
   }) as any;
 
   const { data: beneficiaryCount } = useReadContract({
     address: CONTRACT_ADDRESSES.BeneficiaryRegistry as `0x${string}`,
     abi: ABIS.BeneficiaryRegistry,
     functionName: "beneficiaryCount",
+    query: { refetchInterval: 2000 }
   });
 
   const { data: schemeCount } = useReadContract({
     address: CONTRACT_ADDRESSES.SchemeManager as `0x${string}`,
     abi: ABIS.SchemeManager,
     functionName: "schemeCount",
+    query: { refetchInterval: 2000 }
   });
 
   const { data: merchantCount } = useReadContract({
     address: CONTRACT_ADDRESSES.MerchantRegistry as `0x${string}`,
     abi: ABIS.MerchantRegistry,
     functionName: "merchantCount",
+    query: { refetchInterval: 2000 }
   });
 
   const fetchSchemes = useCallback(async () => {
@@ -190,7 +205,7 @@ export default function AdminPage() {
           args: [BigInt(i)],
         });
         fetched.push(s);
-      } catch {}
+      } catch { }
     }
     setSchemes(fetched);
   }, [schemeCount, config]);
@@ -212,7 +227,7 @@ export default function AdminPage() {
         }))
       );
       setBeneficiaries(details);
-    } catch {}
+    } catch { }
   }, [config]);
 
   const fetchMerchants = useCallback(async () => {
@@ -232,7 +247,7 @@ export default function AdminPage() {
         }))
       );
       setMerchants(details);
-    } catch {}
+    } catch { }
   }, [config]);
 
   useEffect(() => { fetchSchemes(); }, [fetchSchemes]);
@@ -373,7 +388,7 @@ export default function AdminPage() {
       abi: ABIS.SchemeManager,
       functionName: "createScheme",
       args: [newSchemeParams.name, "Welfare scheme", Number(newSchemeParams.category),
-        parseEther(newSchemeParams.amount), parseEther(newSchemeParams.budget), BigInt(expiry)],
+      parseEther(newSchemeParams.amount), parseEther(newSchemeParams.budget), BigInt(expiry)],
     });
   };
 
@@ -444,8 +459,10 @@ export default function AdminPage() {
   };
 
   /* derived */
-  const treasuryBalance = statsData ? Number(formatEther(statsData[0])) : 0;
-  const txCount = statsData ? Number(statsData[5]) : 0;
+  const tbRaw = statsData ? ((statsData as any).balance ?? (statsData as any)[0] ?? BigInt(0)) : BigInt(0);
+  const tcRaw = statsData ? ((statsData as any).txCount ?? (statsData as any)[5] ?? BigInt(0)) : BigInt(0);
+  const treasuryBalance = Number(formatEther(tbRaw));
+  const txCount = Number(tcRaw);
   const selectedScheme = schemes.find((s) => String(Number(s.id)) === allocSchemeId);
   const allocTotal = selectedScheme
     ? (Number(formatEther(selectedScheme.amountPerBeneficiary)) * allocBeneficiaries.length)
@@ -682,8 +699,8 @@ export default function AdminPage() {
               <DialogFooter>
                 <Button onClick={handleDeposit} disabled={isPending || isConfirming} className="w-full">
                   {isPending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Confirm in Wallet…</> :
-                   isConfirming ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Depositing…</> :
-                   `Deposit ${depositAmount} ETH`}
+                    isConfirming ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Depositing…</> :
+                      `Deposit ${depositAmount} ETH`}
                 </Button>
               </DialogFooter>
             </DialogContent>
@@ -713,10 +730,10 @@ export default function AdminPage() {
                 {allocPhase === "enrolling"
                   ? `Step 1 of 2: Enrolling beneficiaries (${enrolledCount}/${allocBeneficiaries.length} done)…`
                   : allocPhase === "allocating"
-                  ? "Step 2 of 2: Allocating funds from Treasury…"
-                  : allocPhase === "done"
-                  ? "Allocation complete!"
-                  : "Select a scheme and beneficiaries to fund."}
+                    ? "Step 2 of 2: Allocating funds from Treasury…"
+                    : allocPhase === "done"
+                      ? "Allocation complete!"
+                      : "Select a scheme and beneficiaries to fund."}
               </DialogDescription>
             </DialogHeader>
 
