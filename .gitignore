@@ -247,3 +247,6 @@ dist
 # End of https://www.toptal.com/developers/gitignore/api/node,nextjs,solidityartifacts/
 cache/
 build-info/
+artifacts/
+cache/
+build-info/
