@@ -3,22 +3,10 @@
 import React, { useEffect, useState, useCallback } from "react";
 import DashboardLayout from "@/components/dashboard-layout";
 import {
-  Plus,
-  Search,
-  Activity,
-  DollarSign,
-  Users as UsersIcon,
-  FileCheck,
-  ChevronRight,
-  CheckCircle,
-  Store,
-  Loader2,
-  UserPlus,
-  Layers,
-  ShieldCheck,
-  ArrowRight,
-  AlertTriangle,
-  ArrowDownToLine,
+  Plus, Search, Activity, DollarSign,
+  Users as UsersIcon, FileCheck, ChevronRight, CheckCircle,
+  Store, Loader2, UserPlus, Layers, ShieldCheck,
+  ArrowRight, AlertTriangle, ArrowDownToLine, RefreshCw,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -61,6 +49,14 @@ import {
 import { parseEther, formatEther } from "viem";
 import { CONTRACT_ADDRESSES, ABIS } from "@/lib/contracts/config";
 import { readContract } from "@wagmi/core";
+import {
+  getPendingClaims, getClaims, updateClaim,
+  type PendingClaim,
+} from "@/lib/claims-store";
+import {
+  Brain, Clock, ExternalLink, FileImage, Receipt,
+  XCircle, ThumbsUp, ThumbsDown,
+} from "lucide-react";
 
 const CATEGORY_MAP = ["Food", "Healthcare", "Education", "Housing", "Agriculture", "Energy", "General"];
 
@@ -102,6 +98,13 @@ export default function AdminPage() {
   const [merchants, setMerchants] = useState<any[]>([]);
   const [schemeSearch, setSchemeSearch] = useState("");
 
+  // ── Pending bill claims ──
+  const [pendingClaims, setPendingClaims] = useState<PendingClaim[]>([]);
+  const [viewingClaim, setViewingClaim] = useState<PendingClaim | null>(null);
+  const [claimDetailOpen, setClaimDetailOpen] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
+  const [isApprovingClaim, setIsApprovingClaim] = useState(false);
+
   const [isCreateSchemeOpen, setIsCreateSchemeOpen] = useState(false);
   const [newSchemeParams, setNewSchemeParams] = useState({
     name: "", category: "0", amount: "0.1", budget: "10", expiryDays: "30",
@@ -110,21 +113,39 @@ export default function AdminPage() {
   const [isRegBenefOpen, setIsRegBenefOpen] = useState(false);
   const [newBenef, setNewBenef] = useState({ wallet: "", name: "", idHash: "" });
 
+  // ── Ref for the claim being approved (for tx confirmed callback) ──
+  const approveClaimRef = React.useRef<PendingClaim | null>(null);
+
   const [isRegMerchOpen, setIsRegMerchOpen] = useState(false);
   const [newMerch, setNewMerch] = useState({ wallet: "", name: "", businessType: "", location: "" });
+  // tracks which wallet is being whitelisted so we can set its category after
+  const whitelistingWalletRef = React.useRef<string>("");
+  const [whitelistPhase, setWhitelistPhase] = useState<"idle" | "whitelisting" | "setting_category">("idle");
 
   // Deposit Treasury dialog
   const [isDepositOpen, setIsDepositOpen] = useState(false);
   const [depositAmount, setDepositAmount] = useState("1");
 
-  // Allocation wizard — 4 steps: 0=scheme 1=recipients 2=enroll 3=confirm
+  // Allocation wizard
   const [allocStep, setAllocStep] = useState(0);
   const [allocSchemeId, setAllocSchemeId] = useState<string>("");
   const [allocBeneficiaries, setAllocBeneficiaries] = useState<string[]>([]);
-  const [enrollIdx, setEnrollIdx] = useState(0); // tracks which beneficiary we're enrolling
+  const [enrollIdx, setEnrollIdx] = useState(0);
   const [enrolledCount, setEnrolledCount] = useState(0);
   const [isAllocOpen, setIsAllocOpen] = useState(false);
   const [allocPhase, setAllocPhase] = useState<"idle" | "enrolling" | "allocating" | "done">("idle");
+
+  // ── Refs to avoid stale closures in the tx-confirmed effect ──
+  const allocPhaseRef = React.useRef(allocPhase);
+  const enrollIdxRef = React.useRef(enrollIdx);
+  const allocBenefRef = React.useRef(allocBeneficiaries);
+  const allocSchemeRef = React.useRef(allocSchemeId);
+  const whitelistPhaseRef = React.useRef(whitelistPhase);
+  React.useEffect(() => { allocPhaseRef.current = allocPhase; }, [allocPhase]);
+  React.useEffect(() => { enrollIdxRef.current = enrollIdx; }, [enrollIdx]);
+  React.useEffect(() => { allocBenefRef.current = allocBeneficiaries; }, [allocBeneficiaries]);
+  React.useEffect(() => { allocSchemeRef.current = allocSchemeId; }, [allocSchemeId]);
+  React.useEffect(() => { whitelistPhaseRef.current = whitelistPhase; }, [whitelistPhase]);
 
   const { address } = useAccount();
   const config = useConfig();
@@ -215,50 +236,85 @@ export default function AdminPage() {
   }, [config]);
 
   useEffect(() => { fetchSchemes(); }, [fetchSchemes]);
-  useEffect(() => { fetchBeneficiaries(); }, [fetchBeneficiaries]);
-  useEffect(() => { fetchMerchants(); }, [fetchMerchants]);
+  // Re-fetch when on-chain counts change (fixes list-disappears-on-refresh)
+  useEffect(() => { fetchBeneficiaries(); }, [fetchBeneficiaries, beneficiaryCount]);
+  useEffect(() => { fetchMerchants(); }, [fetchMerchants, merchantCount]);
 
-  /* ─── tx confirmed handler (handles multi-step enrollment) ─── */
+  /* ─── tx confirmed handler — reads state via refs to avoid stale closures ─── */
   useEffect(() => {
     if (!isConfirmed) return;
     toast.dismiss("tx");
 
-    if (allocPhase === "enrolling") {
-      const next = enrollIdx + 1;
-      if (next < allocBeneficiaries.length) {
-        // enroll next beneficiary
+    const phase = allocPhaseRef.current;
+    const idx   = enrollIdxRef.current;
+    const benefs = allocBenefRef.current;
+    const schemeId = allocSchemeRef.current;
+    const wlPhase = whitelistPhaseRef.current;
+
+    // ── Whitelist two-phase: whitelist → set GENERAL category ──
+    if (wlPhase === "whitelisting") {
+      const wallet = whitelistingWalletRef.current;
+      setWhitelistPhase("setting_category");
+      toast.loading("Activating merchant for all categories…", { id: "tx" });
+      resetWrite();
+      setTimeout(() => {
+        // GENERAL = 6; enables merchant to accept any category payment
+        writeContract({
+          address: CONTRACT_ADDRESSES.MerchantRegistry as `0x${string}`,
+          abi: ABIS.MerchantRegistry,
+          functionName: "setMerchantCategory",
+          args: [wallet as `0x${string}`, 6, true],
+        });
+      }, 300);
+      return;
+    }
+
+    if (wlPhase === "setting_category") {
+      toast.success("Merchant whitelisted & activated!");
+      setWhitelistPhase("idle");
+      whitelistingWalletRef.current = "";
+      fetchMerchants();
+      refetchStats();
+      resetWrite();
+      return;
+    }
+
+    // ── Allocation two-phase: enroll each beneficiary → allocate ──
+    if (phase === "enrolling") {
+      const next = idx + 1;
+      if (next < benefs.length) {
         setEnrolledCount(next);
         setEnrollIdx(next);
-        toast.loading(`Enrolling beneficiary ${next + 1} of ${allocBeneficiaries.length}…`, { id: "tx" });
+        toast.loading(`Enrolling beneficiary ${next + 1} of ${benefs.length}…`, { id: "tx" });
         resetWrite();
         setTimeout(() => {
           writeContract({
             address: CONTRACT_ADDRESSES.SchemeManager as `0x${string}`,
             abi: ABIS.SchemeManager,
             functionName: "enrollBeneficiary",
-            args: [BigInt(allocSchemeId), allocBeneficiaries[next] as `0x${string}`],
+            args: [BigInt(schemeId), benefs[next] as `0x${string}`],
           });
         }, 300);
       } else {
-        // all enrolled — move to allocate
-        setEnrolledCount(allocBeneficiaries.length);
+        // all enrolled — now allocate
+        setEnrolledCount(benefs.length);
         setAllocPhase("allocating");
         resetWrite();
-        toast.loading("Allocating funds…", { id: "tx" });
+        toast.loading("Allocating funds from Treasury…", { id: "tx" });
         setTimeout(() => {
-          if (allocBeneficiaries.length === 1) {
+          if (benefs.length === 1) {
             writeContract({
               address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
               abi: ABIS.Treasury,
               functionName: "allocateFunds",
-              args: [BigInt(allocSchemeId), allocBeneficiaries[0] as `0x${string}`],
+              args: [BigInt(schemeId), benefs[0] as `0x${string}`],
             });
           } else {
             writeContract({
               address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
               abi: ABIS.Treasury,
               functionName: "batchAllocate",
-              args: [BigInt(allocSchemeId), allocBeneficiaries as `0x${string}`[]],
+              args: [BigInt(schemeId), benefs as `0x${string}`[]],
             });
           }
         }, 300);
@@ -266,8 +322,8 @@ export default function AdminPage() {
       return;
     }
 
-    if (allocPhase === "allocating") {
-      toast.success("Allocation complete!");
+    if (phase === "allocating") {
+      toast.success("Allocation complete! Beneficiaries can now spend their funds.");
       setAllocPhase("done");
       setAllocStep(4);
       fetchSchemes();
@@ -277,7 +333,21 @@ export default function AdminPage() {
       return;
     }
 
-    // generic success for other dialogs
+    // ── Claim approved ──
+    if (approveClaimRef.current) {
+      const claim = approveClaimRef.current;
+      updateClaim(claim.id, { status: "approved", txHash: hash || undefined });
+      approveClaimRef.current = null;
+      setIsApprovingClaim(false);
+      setClaimDetailOpen(false);
+      loadPendingClaims();
+      refetchStats();
+      toast.success("Payment approved and released to merchant!");
+      resetWrite();
+      return;
+    }
+
+    // generic success (scheme creation, deposit, beneficiary registration)
     toast.success("Transaction confirmed!");
     setIsCreateSchemeOpen(false);
     setIsRegBenefOpen(false);
@@ -347,6 +417,9 @@ export default function AdminPage() {
   };
 
   const handleWhitelistMerchant = (wallet: string) => {
+    // Phase 1: whitelist; Phase 2 (auto): setMerchantCategory(GENERAL=6, true)
+    whitelistingWalletRef.current = wallet;
+    setWhitelistPhase("whitelisting");
     writeContract({
       address: CONTRACT_ADDRESSES.MerchantRegistry as `0x${string}`,
       abi: ABIS.MerchantRegistry,
@@ -386,9 +459,162 @@ export default function AdminPage() {
     setIsAllocOpen(true);
   };
 
+  const loadPendingClaims = useCallback(() => {
+    setPendingClaims(getPendingClaims());
+  }, []);
+
+  useEffect(() => { loadPendingClaims(); }, [loadPendingClaims]);
+
+  const handleApproveClaim = async (claim: PendingClaim) => {
+    setIsApprovingClaim(true);
+    try {
+      const amount = parseEther(claim.requestedAmount);
+      writeContract({
+        address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
+        abi: ABIS.Treasury,
+        functionName: "processPayment",
+        args: [
+          claim.beneficiaryWallet as `0x${string}`,
+          claim.merchantWallet as `0x${string}`,
+          amount,
+          BigInt(claim.allocIdx),
+          claim.billCID || "",
+        ],
+      });
+      // Store the claim being approved so we can update it on tx confirmation
+      approveClaimRef.current = claim;
+    } catch (e: any) {
+      toast.error("Failed to initiate payment: " + e.message);
+      setIsApprovingClaim(false);
+    }
+  };
+
+  const handleRejectClaim = (claim: PendingClaim, reason: string) => {
+    updateClaim(claim.id, { status: "rejected", rejectionReason: reason });
+    loadPendingClaims();
+    setClaimDetailOpen(false);
+    toast.success("Claim rejected.");
+  };
+
   /* ─── RENDER ─── */
   return (
     <DashboardLayout role="admin">
+
+      {/* ═══ PENDING BILL CLAIMS ═══ */}
+      <section className="mb-10">
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h2 className="text-xl font-bold flex items-center gap-2">
+              <Receipt className="w-5 h-5 text-primary" />
+              Pending Bill Claims
+              {pendingClaims.length > 0 && (
+                <Badge className="ml-1">{pendingClaims.length}</Badge>
+              )}
+            </h2>
+            <p className="text-sm text-muted-foreground">Review AI-verified merchant bills and release escrow funds.</p>
+          </div>
+          <Button variant="outline" size="sm" onClick={loadPendingClaims}>
+            <RefreshCw className="w-3 h-3 mr-1" /> Refresh
+          </Button>
+        </div>
+
+        {pendingClaims.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-10 text-center border rounded-2xl bg-muted/10">
+            <Receipt className="w-10 h-10 text-muted-foreground mb-2" />
+            <p className="text-sm text-muted-foreground">No pending bill claims from merchants.</p>
+          </div>
+        ) : (
+          <div className="grid gap-4">
+            {pendingClaims.map((claim) => (
+              <div key={claim.id} className="border rounded-2xl overflow-hidden">
+                <div className="flex flex-col md:flex-row">
+                  {/* Bill thumbnail */}
+                  {claim.billImageDataUrl && (
+                    <div className="md:w-40 bg-muted/20 flex items-center justify-center p-3 shrink-0">
+                      <img
+                        src={claim.billImageDataUrl}
+                        alt="Bill"
+                        className="max-h-32 max-w-full object-contain rounded-lg"
+                      />
+                    </div>
+                  )}
+
+                  {/* Claim details */}
+                  <div className="flex-1 p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-semibold">{claim.merchantName}</p>
+                        <p className="text-xs text-muted-foreground font-mono">{shortenAddress(claim.merchantWallet)}</p>
+                      </div>
+                      <p className="text-xl font-bold text-primary">{claim.requestedAmount} ETH</p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm">
+                      <div className="flex justify-between"><span className="text-muted-foreground">Beneficiary</span><span className="font-mono text-xs">{shortenAddress(claim.beneficiaryWallet)}</span></div>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Category</span><Badge variant="outline" className="text-xs">{CATEGORY_MAP[claim.category]}</Badge></div>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Alloc Index</span><span className="text-xs font-mono">#{claim.allocIdx}</span></div>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Submitted</span><span className="text-xs">{new Date(claim.submittedAt).toLocaleDateString()}</span></div>
+                    </div>
+
+                    {/* AI analysis */}
+                    <div className={`p-3 rounded-lg border text-xs ${
+                      claim.aiAnalysis.approved
+                        ? "border-emerald-500/30 bg-emerald-500/5"
+                        : "border-amber-500/30 bg-amber-500/5"
+                    }`}>
+                      <div className="flex items-center gap-2 font-semibold mb-1">
+                        <Brain className="w-3.5 h-3.5" />
+                        AI Analysis · {claim.aiAnalysis.confidence}% confidence
+                        <Badge variant={claim.aiAnalysis.approved ? "default" : "secondary"} className="text-[10px]">
+                          {claim.aiAnalysis.approved ? "Approved" : "Needs Review"}
+                        </Badge>
+                      </div>
+                      <p className="text-muted-foreground mb-1">{claim.aiAnalysis.reason}</p>
+                      <p><span className="text-muted-foreground">Merchant detected:</span> {claim.aiAnalysis.merchantNameDetected}</p>
+                      {claim.aiAnalysis.lineItems.length > 0 && (
+                        <p className="mt-1"><span className="text-muted-foreground">Items:</span> {claim.aiAnalysis.lineItems.join(" · ")}</p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3">
+                      {claim.billCID && !claim.billCID.startsWith("local_") && (
+                        <a
+                          href={`https://gateway.pinata.cloud/ipfs/${claim.billCID}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-1 text-xs text-primary hover:underline"
+                        >
+                          <ExternalLink className="w-3 h-3" /> View Bill on IPFS
+                        </a>
+                      )}
+                      <div className="flex gap-2 ml-auto">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-destructive border-destructive/30 hover:bg-destructive/5"
+                          onClick={() => { setViewingClaim(claim); setRejectReason(""); setClaimDetailOpen(true); }}
+                          disabled={isPending || isConfirming || isApprovingClaim}
+                        >
+                          <ThumbsDown className="w-3.5 h-3.5 mr-1" /> Reject
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={() => handleApproveClaim(claim)}
+                          disabled={isPending || isConfirming || isApprovingClaim}
+                        >
+                          {isPending || isConfirming
+                            ? <><Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> Processing…</>
+                            : <><ThumbsUp className="w-3.5 h-3.5 mr-1" /> Approve & Release</>}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* ═══ STATS ═══ */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
@@ -936,6 +1162,41 @@ export default function AdminPage() {
           </Table>
         </div>
       </section>
+
+      {/* Reject Claim Dialog */}
+      <Dialog open={claimDetailOpen} onOpenChange={setClaimDetailOpen}>
+        <DialogContent className="sm:max-w-[400px]">
+          <DialogHeader>
+            <DialogTitle>Reject Claim</DialogTitle>
+            <DialogDescription>Provide a reason for rejecting this bill claim. The merchant will be notified.</DialogDescription>
+          </DialogHeader>
+          {viewingClaim && (
+            <div className="space-y-4 py-2">
+              <div className="bg-muted/30 rounded-xl p-3 text-sm">
+                <p><span className="text-muted-foreground">Merchant:</span> {viewingClaim.merchantName}</p>
+                <p><span className="text-muted-foreground">Amount:</span> {viewingClaim.requestedAmount} ETH</p>
+              </div>
+              <div className="space-y-1">
+                <Label>Rejection Reason</Label>
+                <Input
+                  placeholder="e.g. Bill image unclear, amount doesn't match…"
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setClaimDetailOpen(false)}>Cancel</Button>
+            <Button
+              variant="destructive"
+              onClick={() => viewingClaim && handleRejectClaim(viewingClaim, rejectReason)}
+            >
+              Reject Claim
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
     </DashboardLayout>
   );

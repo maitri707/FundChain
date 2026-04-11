@@ -117,6 +117,8 @@ contract MerchantRegistry is AccessControl, ReentrancyGuard {
         onlyRegistered(_wallet)
     {
         merchants[_wallet].whitelisted = true;
+        // Default to GENERAL so newly whitelisted merchants can accept payments immediately.
+        merchantCategories[_wallet][Category.GENERAL] = true;
         emit MerchantWhitelisted(_wallet);
     }
 
