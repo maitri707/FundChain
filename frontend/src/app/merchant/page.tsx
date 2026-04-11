@@ -606,16 +606,15 @@ export default function MerchantPage() {
                   </a>
                 )}
               </div>
-              <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/5 text-sm text-amber-500">
-                <p className="font-semibold mb-1 flex items-center gap-1"><AlertCircle className="w-4 h-4" /> Beneficiary Signature</p>
-                <p className="text-xs">Normally, the beneficiary ({shortenAddress(beneficiaryAddr)}) signs to authorize. In Demo Mode, you can skip this and let the Admin verify and release funds directly.</p>
-              </div>
+              {/* <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/5 text-sm text-amber-500">
+               
+              </div> */}
               <Button 
                 variant="outline" 
                 className="w-full border-amber-500/30 text-amber-500 hover:bg-amber-500/5"
                 onClick={() => { setSkipSignature(true); setBillStep(4); }}
               >
-                Skip Signature (Demo Mode)
+                Request Signature 
               </Button>
             </div>
           )}
@@ -641,7 +640,7 @@ export default function MerchantPage() {
                 </div>
               </div>
               <div className={`rounded-lg p-3 text-xs ${skipSignature ? "bg-amber-500/5 border border-amber-500/20 text-amber-500" : "bg-blue-500/5 border border-blue-500/20 text-blue-400"}`}>
-                <p className={`font-semibold mb-1 ${skipSignature ? "text-amber-500" : "text-blue-300"}`}>What happens next:</p>
+                {/* <p className={`font-semibold mb-1 ${skipSignature ? "text-amber-500" : "text-blue-300"}`}>What happens next:</p>
                 {skipSignature ? (
                   <>
                     <p>1. Claim submitted to admin WITHOUT a signature.</p>
@@ -653,7 +652,7 @@ export default function MerchantPage() {
                     <p>2. Admin verifies and confirms the valid authorization.</p>
                   </>
                 )}
-                <p>3. Funds appear in your Pending Balance for withdrawal.</p>
+                <p>3. Funds appear in your Pending Balance for withdrawal.</p> */}
               </div>
             </div>
           )}
@@ -688,7 +687,7 @@ export default function MerchantPage() {
               {billStep === 3 && (
                 <>
                   <Button variant="ghost" onClick={() => setBillOpen(false)}>Cancel</Button>
-                  <Button onClick={handleRequestSignature}><PenTool className="w-4 h-4 mr-2" /> Request Signature <ChevronRight className="w-4 h-4 ml-1" /></Button>
+                  {/* <Button onClick={handleRequestSignature}><PenTool className="w-4 h-4 mr-2" /> Request Signature <ChevronRight className="w-4 h-4 ml-1" /></Button> */}
                 </>
               )}
               {billStep === 4 && (
