@@ -573,32 +573,44 @@ export default function AdminPage() {
   const handleApproveClaim = async (claim: PendingClaim) => {
     setIsApprovingClaim(true);
 
-    if (!claim.signature || !claim.deadline) {
-      toast.error("Legacy Claim Error: This claim is missing the required cryptography signature. Please reject it and notify the merchant to submit anew.");
-      setIsApprovingClaim(false);
-      return;
-    }
+    const isSigned = !!claim.signature && !!claim.deadline;
+    const amount = parseEther(claim.requestedAmount);
 
     try {
-      const amount = parseEther(claim.requestedAmount);
-
       if (publicClient) {
         try {
-          await publicClient.simulateContract({
-            address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
-            abi: ABIS.Treasury,
-            functionName: "processPaymentWithSignature",
-            args: [
-              claim.beneficiaryWallet as `0x${string}`,
-              claim.merchantWallet as `0x${string}`,
-              amount,
-              BigInt(claim.allocIdx),
-              claim.billCID || "",
-              BigInt(claim.deadline),
-              claim.signature as `0x${string}`
-            ],
-            account: address,
-          });
+          if (isSigned) {
+            await publicClient.simulateContract({
+              address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
+              abi: ABIS.Treasury,
+              functionName: "processPaymentWithSignature",
+              args: [
+                claim.beneficiaryWallet as `0x${string}`,
+                claim.merchantWallet as `0x${string}`,
+                amount,
+                BigInt(claim.allocIdx),
+                claim.billCID || "",
+                BigInt(claim.deadline!),
+                claim.signature as `0x${string}`
+              ],
+              account: address,
+            });
+          } else {
+            // Admin release without signature
+            await publicClient.simulateContract({
+              address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
+              abi: ABIS.Treasury,
+              functionName: "processPayment",
+              args: [
+                claim.beneficiaryWallet as `0x${string}`,
+                claim.merchantWallet as `0x${string}`,
+                amount,
+                BigInt(claim.allocIdx),
+                claim.billCID || "",
+              ],
+              account: address,
+            });
+          }
         } catch (simError: any) {
           console.error("Contract Simulation failed:", simError);
           const genericMsg = simError.message || "";
@@ -614,20 +626,36 @@ export default function AdminPage() {
         }
       }
 
-      writeContract({
-        address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
-        abi: ABIS.Treasury,
-        functionName: "processPaymentWithSignature",
-        args: [
-          claim.beneficiaryWallet as `0x${string}`,
-          claim.merchantWallet as `0x${string}`,
-          amount,
-          BigInt(claim.allocIdx),
-          claim.billCID || "",
-          BigInt(claim.deadline),
-          claim.signature as `0x${string}`
-        ],
-      });
+      if (isSigned) {
+        writeContract({
+          address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
+          abi: ABIS.Treasury,
+          functionName: "processPaymentWithSignature",
+          args: [
+            claim.beneficiaryWallet as `0x${string}`,
+            claim.merchantWallet as `0x${string}`,
+            amount,
+            BigInt(claim.allocIdx),
+            claim.billCID || "",
+            BigInt(claim.deadline!),
+            claim.signature as `0x${string}`
+          ],
+        });
+      } else {
+        writeContract({
+          address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
+          abi: ABIS.Treasury,
+          functionName: "processPayment",
+          args: [
+            claim.beneficiaryWallet as `0x${string}`,
+            claim.merchantWallet as `0x${string}`,
+            amount,
+            BigInt(claim.allocIdx),
+            claim.billCID || "",
+          ],
+        });
+      }
+      
       // Store the claim being approved so we can update it on tx confirmation
       approveClaimRef.current = claim;
     } catch (e: any) {
@@ -703,13 +731,23 @@ export default function AdminPage() {
                       <div className="flex justify-between"><span className="text-muted-foreground">Submitted</span><span className="text-xs">{new Date(claim.submittedAt).toLocaleDateString()}</span></div>
                     </div>
 
-                    <div className="p-3 rounded-lg border border-primary/20 bg-primary/5 text-xs text-primary">
-                      <div className="flex items-center gap-2 font-semibold mb-1">
-                        <CheckCircle className="w-3.5 h-3.5" />
-                        Beneficiary Signature Attached
+                    {claim.signature ? (
+                      <div className="p-3 rounded-lg border border-emerald-500/20 bg-emerald-500/5 text-xs text-emerald-500">
+                        <div className="flex items-center gap-2 font-semibold mb-1">
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          Authenticated via Cryptography
+                        </div>
+                        <p className="opacity-80">The beneficiary authorized this payment with a secure EIP-712 signature.</p>
                       </div>
-                      <p className="text-muted-foreground">The beneficiary cryptographically authorized this payment amount.</p>
-                    </div>
+                    ) : (
+                      <div className="p-3 rounded-lg border border-amber-500/20 bg-amber-500/5 text-xs text-amber-500">
+                        <div className="flex items-center gap-2 font-semibold mb-1">
+                          <AlertTriangle className="w-3.5 h-3.5" />
+                          Awaiting Admin Override
+                        </div>
+                        <p className="opacity-80">No beneficiary signature provided. Approve only if you have manually verified the bill.</p>
+                      </div>
+                    )}
 
                     <div className="flex items-center justify-between gap-3">
                       {claim.billCID && !claim.billCID.startsWith("local_") && (

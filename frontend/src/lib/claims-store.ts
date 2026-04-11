@@ -13,8 +13,8 @@ export interface PendingClaim {
   requestedAmount: string;   // ETH string
   billCID: string;           // IPFS CID
   billImageDataUrl: string;  // base64 preview for admin UI
-  signature: string;         // EIP-712 Beneficiary signature
-  deadline: number;          // signature deadline
+  signature?: string;        // EIP-712 Beneficiary signature (Optional for Demo Mode)
+  deadline?: number;         // signature deadline (Optional for Demo Mode)
   status: "pending" | "approved" | "rejected";
   submittedAt: number;       // unix ms
   txHash?: string;

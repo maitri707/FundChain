@@ -68,59 +68,15 @@ export default function MerchantPage() {
     abi: ABIS.MerchantRegistry,
     functionName: "getMerchant",
     args: address ? [address] : undefined,
-<<<<<<< HEAD
     query: { enabled: !!address, refetchInterval: 2000 },
   }) as { data: any | undefined; refetch: () => void };
 
-  const { data: txCount } = useReadContract({
-    address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
-    abi: ABIS.Treasury,
-    functionName: "transactionCount",
-    query: { refetchInterval: 2000 },
-  });
-
   /* local state */
-  const [txHistory, setTxHistory] = useState<any[]>([]);
-  const [claimConfirmOpen, setClaimConfirmOpen] = useState(false);
-  const [claimSuccess, setClaimSuccess] = useState(false);
-=======
-    query: { enabled: !!address },
-  }) as { data: any; refetch: () => void };
->>>>>>> 5c3b65c05177c05fd64cb4caef74d6584cba6e32
-
+  const [myClaims, setMyClaims] = useState<PendingClaim[]>([]);
+  
   const { writeContract, data: hash, isPending, reset: resetWrite } = useWriteContract();
   const { signTypedDataAsync } = useSignTypedData();
   const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash });
-
-<<<<<<< HEAD
-  /* fetch transaction history for this merchant */
-  const fetchTxHistory = useCallback(async () => {
-    if (!txCount || !address) return;
-    const count = Number(txCount);
-    const myTxs: any[] = [];
-    const start = Math.max(1, count - 49);
-    for (let i = start; i <= count; i++) {
-      try {
-        const tx = await readContract(config, {
-          address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
-          abi: ABIS.Treasury,
-          functionName: "getTransaction",
-          args: [BigInt(i)],
-        }) as any;
-        if (
-          tx.to?.toLowerCase() === address.toLowerCase() ||
-          tx.from?.toLowerCase() === address.toLowerCase()
-        ) {
-          myTxs.push(tx);
-        }
-      } catch { }
-    }
-    setTxHistory(myTxs.reverse());
-  }, [txCount, address, config]);
-=======
-  /* local state */
-  const [myClaims, setMyClaims] = useState<PendingClaim[]>([]);
->>>>>>> 5c3b65c05177c05fd64cb4caef74d6584cba6e32
 
   /* bill submission flow */
   const [billOpen, setBillOpen] = useState(false);
@@ -136,10 +92,13 @@ export default function MerchantPage() {
   const [beneficiarySignature, setBeneficiarySignature] = useState("");
   const [signatureDeadline, setSignatureDeadline] = useState(0);
   const [loadingAllocs, setLoadingAllocs] = useState(false);
+  const [skipSignature, setSkipSignature] = useState(false);
 
   /* claim dialog */
   const [claimOpen, setClaimOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [activeMerchantWallet, setActiveMerchantWallet] = useState<string>("");
+  const [activeMerchantName, setActiveMerchantName] = useState<string>("");
 
   const loadMyClaims = useCallback(() => {
     if (!address) return;
@@ -181,6 +140,7 @@ export default function MerchantPage() {
     setPaymentAmount("");
     setBeneficiarySignature("");
     setSignatureDeadline(0);
+    setSkipSignature(false);
   };
 
   const fetchBeneficiaryAllocations = async () => {
@@ -234,10 +194,16 @@ export default function MerchantPage() {
       form.append("file", billFile, billFile.name);
       const res = await fetch("/api/upload-ipfs", { method: "POST", body: form });
       const data = await res.json();
+      
+      if (!res.ok) {
+        throw new Error(data.error || "IPFS API Error");
+      }
+      
       cid = data.cid;
       setBillCID(cid);
       toast.success("Bill pinned to IPFS ✓");
-    } catch {
+    } catch (e: any) {
+      console.warn("IPFS error:", e.message);
       toast.error("IPFS upload failed, using local fallback");
       cid = `local_${Date.now()}`;
       setBillCID(cid);
@@ -282,7 +248,7 @@ export default function MerchantPage() {
 
       const message = {
         beneficiary: beneficiaryAddr as `0x${string}`,
-        merchant: address as `0x${string}`,
+        merchant: activeMerchantWallet as `0x${string}`,
         amount: parseEther(paymentAmount),
         allocationIndex: BigInt(alloc.realIdx),
         nonce: currentNonce,
@@ -291,6 +257,7 @@ export default function MerchantPage() {
 
       if (address.toLowerCase() !== beneficiaryAddr.toLowerCase()) {
         toast.warning(`Please switch your wallet to ${shortenAddress(beneficiaryAddr)} to sign.`);
+        return; // Stop and wait for them to switch
       }
 
       const sig = await signTypedDataAsync({
@@ -310,12 +277,13 @@ export default function MerchantPage() {
   };
 
   const handleSubmitClaim = () => {
-    if (selectedAllocIdx === null || !beneficiarySignature || !address || !merchantInfo) return;
+        // Wait, address will be the beneficiary here! So we shouldn't require it to match anything specific.
+    if (selectedAllocIdx === null || (!beneficiarySignature && !skipSignature) || !activeMerchantWallet) return;
     const alloc = beneficiaryAllocations[selectedAllocIdx];
     const claim: PendingClaim = {
       id: generateClaimId(),
-      merchantWallet: address,
-      merchantName: merchantInfo.name || shortenAddress(address),
+      merchantWallet: activeMerchantWallet,
+      merchantName: activeMerchantName || shortenAddress(activeMerchantWallet),
       beneficiaryWallet: beneficiaryAddr,
       beneficiaryName: "",
       allocIdx: alloc.realIdx,
@@ -324,8 +292,8 @@ export default function MerchantPage() {
       requestedAmount: paymentAmount,
       billCID,
       billImageDataUrl: billPreview,
-      signature: beneficiarySignature,
-      deadline: signatureDeadline,
+      signature: skipSignature ? "" : beneficiarySignature,
+      deadline: skipSignature ? 0 : signatureDeadline,
       status: "pending",
       submittedAt: Date.now(),
     };
@@ -357,7 +325,7 @@ export default function MerchantPage() {
     );
   }
 
-  if (!isRegistered) {
+  if (!isRegistered && !billOpen) {
     return (
       <DashboardLayout role="merchant">
         <div className="flex flex-col items-center justify-center p-12 text-center border rounded-2xl bg-muted/20">
@@ -412,7 +380,13 @@ export default function MerchantPage() {
               Upload a bill image — our AI verifies it and the admin releases the funds.
             </p>
           </div>
-          <Button onClick={() => { resetBill(); setBillOpen(true); }} disabled={!isWhitelisted}>
+          <Button onClick={() => { 
+            if (address && merchantInfo) {
+              setActiveMerchantWallet(address);
+              setActiveMerchantName(merchantInfo.name);
+            }
+            resetBill(); setBillOpen(true); 
+          }} disabled={!isWhitelisted}>
             <Upload className="w-4 h-4 mr-2" /> Submit Bill
           </Button>
         </div>
@@ -519,7 +493,7 @@ export default function MerchantPage() {
       </section>
 
       {/* ─── Bill Submission Dialog ─── */}
-      <Dialog open={billOpen} onOpenChange={(o) => { if (!isUploading && !isAnalyzing) setBillOpen(o); }}>
+      <Dialog open={billOpen} onOpenChange={(o) => { if (!isUploading) setBillOpen(o); }}>
         <DialogContent className="sm:max-w-[560px]">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -535,10 +509,10 @@ export default function MerchantPage() {
             {[0,1,2,3,4].map((s) => (
               <React.Fragment key={s}>
                 <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold border transition-all ${
-                  s < billStep ? "bg-primary border-primary text-primary-foreground" :
+                  s < billStep || (s === 3 && skipSignature) ? "bg-primary border-primary text-primary-foreground" :
                   s === billStep ? "border-foreground" : "border-muted-foreground text-muted-foreground"
                 }`}>
-                  {s < billStep ? <CheckCircle className="w-3 h-3" /> : s + 1}
+                  {s < billStep || (s === 3 && skipSignature) ? <CheckCircle className="w-3 h-3" /> : s + 1}
                 </div>
                 {s < 4 && <div className={`flex-1 h-0.5 ${s < billStep ? "bg-primary" : "bg-muted"}`} />}
               </React.Fragment>
@@ -633,17 +607,31 @@ export default function MerchantPage() {
                 )}
               </div>
               <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/5 text-sm text-amber-500">
-                <p className="font-semibold mb-1 flex items-center gap-1"><AlertCircle className="w-4 h-4" /> Beneficiary Signature Required</p>
-                <p className="text-xs">The beneficiary must tap and approve this transaction using their wallet ({shortenAddress(beneficiaryAddr)}).</p>
+                <p className="font-semibold mb-1 flex items-center gap-1"><AlertCircle className="w-4 h-4" /> Beneficiary Signature</p>
+                <p className="text-xs">Normally, the beneficiary ({shortenAddress(beneficiaryAddr)}) signs to authorize. In Demo Mode, you can skip this and let the Admin verify and release funds directly.</p>
               </div>
+              <Button 
+                variant="outline" 
+                className="w-full border-amber-500/30 text-amber-500 hover:bg-amber-500/5"
+                onClick={() => { setSkipSignature(true); setBillStep(4); }}
+              >
+                Skip Signature (Demo Mode)
+              </Button>
             </div>
           )}
 
           {/* Step 4: Confirm */}
-          {billStep === 4 && beneficiarySignature && selectedAlloc && (
+          {billStep === 4 && (beneficiarySignature || skipSignature) && selectedAlloc && (
             <div className="space-y-4">
               <div className="bg-muted/30 rounded-xl p-4 space-y-3 text-sm">
-                <p className="font-semibold">Claim Summary</p>
+                <div className="flex items-center justify-between">
+                    <p className="font-semibold">Claim Summary</p>
+                    {skipSignature ? (
+                         <Badge variant="secondary" className="bg-amber-500/10 text-amber-500 border-amber-500/20">Admin Release</Badge>
+                    ) : (
+                         <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Signed Auth</Badge>
+                    )}
+                </div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Beneficiary</span><span className="font-mono text-xs">{shortenAddress(beneficiaryAddr)}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Category</span><Badge variant="outline">{CATEGORY_MAP[Number(selectedAlloc.category)]}</Badge></div>
                 <Separator />
@@ -652,11 +640,20 @@ export default function MerchantPage() {
                   <span className="text-primary">{paymentAmount} ETH</span>
                 </div>
               </div>
-              <div className="bg-blue-500/5 border border-blue-500/20 rounded-lg p-3 text-xs text-blue-400">
-                <p className="font-semibold text-blue-300 mb-1">What happens next:</p>
-                <p>1. Claim is submitted to the admin with your bill and the cryptographic signature</p>
-                <p>2. Admin reviews and calls processPayment on-chain</p>
-                <p>3. Funds appear in your Pending Balance for withdrawal</p>
+              <div className={`rounded-lg p-3 text-xs ${skipSignature ? "bg-amber-500/5 border border-amber-500/20 text-amber-500" : "bg-blue-500/5 border border-blue-500/20 text-blue-400"}`}>
+                <p className={`font-semibold mb-1 ${skipSignature ? "text-amber-500" : "text-blue-300"}`}>What happens next:</p>
+                {skipSignature ? (
+                  <>
+                    <p>1. Claim submitted to admin WITHOUT a signature.</p>
+                    <p>2. Admin manually verifies the bill and releases funds from Treasury.</p>
+                  </>
+                ) : (
+                  <>
+                    <p>1. Claim submitted with your bill and the cryptographic signature.</p>
+                    <p>2. Admin verifies and confirms the valid authorization.</p>
+                  </>
+                )}
+                <p>3. Funds appear in your Pending Balance for withdrawal.</p>
               </div>
             </div>
           )}

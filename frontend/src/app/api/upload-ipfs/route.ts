@@ -10,10 +10,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "No file provided" }, { status: 400 });
     }
 
-    const apiKey = process.env.PINATA_API_KEY;
+    const pinataJwt = process.env.PINATA_JWT;
+    const apiKey = process.env.NEXT_PUBLIC_PINATA_API_KEY || process.env.PINATA_API_KEY;
     const secretKey = process.env.PINATA_SECRET_KEY;
 
-    if (!apiKey || !secretKey) {
+    if (!pinataJwt && (!apiKey || !secretKey)) {
       // Return a deterministic fake CID for demo purposes
       const fakeCID = `Qm${Buffer.from(name + Date.now()).toString("base64").slice(0, 44)}`;
       return NextResponse.json({ cid: fakeCID, url: `https://gateway.pinata.cloud/ipfs/${fakeCID}` });
@@ -31,12 +32,17 @@ export async function POST(req: NextRequest) {
       JSON.stringify({ cidVersion: 1 })
     );
 
+    const headers: Record<string, string> = {};
+    if (pinataJwt) {
+      headers["Authorization"] = `Bearer ${pinataJwt}`;
+    } else {
+      headers["pinata_api_key"] = apiKey!;
+      headers["pinata_secret_api_key"] = secretKey!;
+    }
+
     const response = await fetch("https://api.pinata.cloud/pinning/pinFileToIPFS", {
       method: "POST",
-      headers: {
-        pinata_api_key: apiKey,
-        pinata_secret_api_key: secretKey,
-      },
+      headers: headers,
       body: pinataForm,
     });
 
