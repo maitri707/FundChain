@@ -45,6 +45,7 @@ import {
   useWriteContract,
   useWaitForTransactionReceipt,
   useConfig,
+  usePublicClient,
 } from "wagmi";
 import { parseEther, formatEther } from "viem";
 import { CONTRACT_ADDRESSES, ABIS } from "@/lib/contracts/config";
@@ -54,7 +55,7 @@ import {
   type PendingClaim,
 } from "@/lib/claims-store";
 import {
-  Brain, Clock, ExternalLink, FileImage, Receipt,
+  Clock, ExternalLink, FileImage, Receipt,
   XCircle, ThumbsUp, ThumbsDown,
 } from "lucide-react";
 
@@ -93,6 +94,7 @@ function StepIndicator({ steps, current }: { steps: string[]; current: number })
 }
 
 export default function AdminPage() {
+  const publicClient = usePublicClient();
   const [schemes, setSchemes] = useState<any[]>([]);
   const [beneficiaries, setBeneficiaries] = useState<any[]>([]);
   const [merchants, setMerchants] = useState<any[]>([]);
@@ -150,8 +152,30 @@ export default function AdminPage() {
   const { address } = useAccount();
   const config = useConfig();
 
-  const { writeContract, data: hash, isPending, reset: resetWrite, error: txError } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash });
+  const { writeContract, writeContractAsync, data: hash, isPending, error: writeError, reset: resetWrite } = useWriteContract();
+  const { isLoading: isConfirming, isSuccess: isConfirmed, error: txError } = useWaitForTransactionReceipt({ hash });
+
+  // Reset write state forcefully when closed
+  useEffect(() => {
+    if (!isAllocOpen) {
+       setAllocPhase("idle");
+       resetWrite();
+    }
+  }, [isAllocOpen, resetWrite]);
+
+  useEffect(() => {
+    if (writeError || txError) {
+      toast.dismiss("tx");
+      const msg = (writeError as any)?.shortMessage || writeError?.message || (txError as any)?.shortMessage || txError?.message || "Transaction failed";
+      toast.error("Error: " + msg);
+      
+      if (allocPhase !== "idle") setAllocPhase("idle");
+      if (whitelistPhase !== "idle") setWhitelistPhase("idle");
+      if (isApprovingClaim) setIsApprovingClaim(false);
+      resetWrite();
+    }
+  }, [writeError, txError]);
+
 
   // Expose detailed revert reasons to the UI instead of falling back to default MetaMask errors
   useEffect(() => {
@@ -296,44 +320,66 @@ export default function AdminPage() {
 
     // ── Allocation two-phase: enroll each beneficiary → allocate ──
     if (phase === "enrolling") {
-      const next = idx + 1;
-      if (next < benefs.length) {
-        setEnrolledCount(next);
-        setEnrollIdx(next);
-        toast.loading(`Enrolling beneficiary ${next + 1} of ${benefs.length}…`, { id: "tx" });
-        resetWrite();
-        setTimeout(() => {
-          writeContract({
-            address: CONTRACT_ADDRESSES.SchemeManager as `0x${string}`,
-            abi: ABIS.SchemeManager,
-            functionName: "enrollBeneficiary",
-            args: [BigInt(schemeId), benefs[next] as `0x${string}`],
-          });
-        }, 300);
-      } else {
-        // all enrolled — now allocate
-        setEnrolledCount(benefs.length);
-        setAllocPhase("allocating");
-        resetWrite();
-        toast.loading("Allocating funds from Treasury…", { id: "tx" });
-        setTimeout(() => {
-          if (benefs.length === 1) {
-            writeContract({
-              address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
-              abi: ABIS.Treasury,
-              functionName: "allocateFunds",
-              args: [BigInt(schemeId), benefs[0] as `0x${string}`],
+      const processNextEnrollment = async (idxToProcess: number) => {
+        if (idxToProcess < benefs.length) {
+          setEnrolledCount(idxToProcess);
+          setEnrollIdx(idxToProcess);
+          toast.loading(`Enrolling beneficiary ${idxToProcess + 1} of ${benefs.length}…`, { id: "tx" });
+          
+          try {
+            const isEnrolled = await readContract(config, {
+              address: CONTRACT_ADDRESSES.SchemeManager as `0x${string}`,
+              abi: ABIS.SchemeManager,
+              functionName: "isEnrolled",
+              args: [BigInt(schemeId), benefs[idxToProcess] as `0x${string}`],
             });
-          } else {
-            writeContract({
-              address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
-              abi: ABIS.Treasury,
-              functionName: "batchAllocate",
-              args: [BigInt(schemeId), benefs as `0x${string}`[]],
-            });
+
+            if (isEnrolled) {
+              // Skip to next immediately without a transaction
+              processNextEnrollment(idxToProcess + 1);
+            } else {
+              resetWrite();
+              setTimeout(() => {
+                writeContract({
+                  address: CONTRACT_ADDRESSES.SchemeManager as `0x${string}`,
+                  abi: ABIS.SchemeManager,
+                  functionName: "enrollBeneficiary",
+                  args: [BigInt(schemeId), benefs[idxToProcess] as `0x${string}`],
+                });
+              }, 300);
+            }
+          } catch (e) {
+             toast.error("Failed to check enrollment status.");
+             setAllocPhase("idle");
           }
-        }, 300);
-      }
+        } else {
+          // all enrolled — now allocate
+          setEnrolledCount(benefs.length);
+          setAllocPhase("allocating");
+          resetWrite();
+          toast.loading("Allocating funds from Treasury…", { id: "tx" });
+          setTimeout(() => {
+            if (benefs.length === 1) {
+              writeContract({
+                address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
+                abi: ABIS.Treasury,
+                functionName: "allocateFunds",
+                args: [BigInt(schemeId), benefs[0] as `0x${string}`],
+              });
+            } else {
+              writeContract({
+                address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
+                abi: ABIS.Treasury,
+                functionName: "batchAllocate",
+                args: [BigInt(schemeId), benefs as `0x${string}`[]],
+              });
+            }
+          }, 300);
+        }
+      };
+
+      // Call the helper for the NEXT index!
+      processNextEnrollment(idx + 1);
       return;
     }
 
@@ -444,18 +490,60 @@ export default function AdminPage() {
   };
 
   /* Start the enroll → allocate chain */
-  const handleStartAllocation = () => {
+  const handleStartAllocation = async () => {
     if (!allocSchemeId || allocBeneficiaries.length === 0) return;
     setAllocPhase("enrolling");
-    setEnrollIdx(0);
-    setEnrolledCount(0);
     toast.loading(`Enrolling beneficiary 1 of ${allocBeneficiaries.length}…`, { id: "tx" });
-    writeContract({
-      address: CONTRACT_ADDRESSES.SchemeManager as `0x${string}`,
-      abi: ABIS.SchemeManager,
-      functionName: "enrollBeneficiary",
-      args: [BigInt(allocSchemeId), allocBeneficiaries[0] as `0x${string}`],
-    });
+
+    const startEnrollmentLoop = async (startIndex: number) => {
+      if (startIndex >= allocBeneficiaries.length) {
+        // All were already enrolled, go straight to allocate
+        setEnrolledCount(allocBeneficiaries.length);
+        setAllocPhase("allocating");
+        resetWrite();
+        toast.loading("Allocating funds from Treasury…", { id: "tx" });
+        if (allocBeneficiaries.length === 1) {
+          writeContract({
+            address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
+            abi: ABIS.Treasury,
+            functionName: "allocateFunds",
+            args: [BigInt(allocSchemeId), allocBeneficiaries[0] as `0x${string}`],
+          });
+        } else {
+          writeContract({
+            address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
+            abi: ABIS.Treasury,
+            functionName: "batchAllocate",
+            args: [BigInt(allocSchemeId), allocBeneficiaries as `0x${string}`[]],
+          });
+        }
+        return;
+      }
+
+      setEnrollIdx(startIndex);
+      setEnrolledCount(startIndex);
+      toast.loading(`Enrolling beneficiary ${startIndex + 1} of ${allocBeneficiaries.length}…`, { id: "tx" });
+
+      const isEnrolled = await readContract(config, {
+          address: CONTRACT_ADDRESSES.SchemeManager as `0x${string}`,
+          abi: ABIS.SchemeManager,
+          functionName: "isEnrolled",
+          args: [BigInt(allocSchemeId), allocBeneficiaries[startIndex] as `0x${string}`],
+      });
+
+      if (isEnrolled) {
+        startEnrollmentLoop(startIndex + 1);
+      } else {
+        writeContract({
+          address: CONTRACT_ADDRESSES.SchemeManager as `0x${string}`,
+          abi: ABIS.SchemeManager,
+          functionName: "enrollBeneficiary",
+          args: [BigInt(allocSchemeId), allocBeneficiaries[startIndex] as `0x${string}`],
+        });
+      }
+    };
+
+    startEnrollmentLoop(0);
   };
 
   /* derived */
@@ -484,18 +572,60 @@ export default function AdminPage() {
 
   const handleApproveClaim = async (claim: PendingClaim) => {
     setIsApprovingClaim(true);
+
+    if (!claim.signature || !claim.deadline) {
+      toast.error("Legacy Claim Error: This claim is missing the required cryptography signature. Please reject it and notify the merchant to submit anew.");
+      setIsApprovingClaim(false);
+      return;
+    }
+
     try {
       const amount = parseEther(claim.requestedAmount);
+
+      if (publicClient) {
+        try {
+          await publicClient.simulateContract({
+            address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
+            abi: ABIS.Treasury,
+            functionName: "processPaymentWithSignature",
+            args: [
+              claim.beneficiaryWallet as `0x${string}`,
+              claim.merchantWallet as `0x${string}`,
+              amount,
+              BigInt(claim.allocIdx),
+              claim.billCID || "",
+              BigInt(claim.deadline),
+              claim.signature as `0x${string}`
+            ],
+            account: address,
+          });
+        } catch (simError: any) {
+          console.error("Contract Simulation failed:", simError);
+          const genericMsg = simError.message || "";
+          let reasonMsg = simError.shortMessage || "Unknown verification error";
+          
+          if (genericMsg.includes("ECDSAInvalidSignatureLength") || genericMsg.includes("ECDSAInvalidSignature")) {
+              reasonMsg = "Cryptographic signature is corrupted or invalid.";
+          }
+
+          toast.error("Contract Verification Failed: " + reasonMsg);
+          setIsApprovingClaim(false);
+          return;
+        }
+      }
+
       writeContract({
         address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
         abi: ABIS.Treasury,
-        functionName: "processPayment",
+        functionName: "processPaymentWithSignature",
         args: [
           claim.beneficiaryWallet as `0x${string}`,
           claim.merchantWallet as `0x${string}`,
           amount,
           BigInt(claim.allocIdx),
           claim.billCID || "",
+          BigInt(claim.deadline),
+          claim.signature as `0x${string}`
         ],
       });
       // Store the claim being approved so we can update it on tx confirmation
@@ -573,24 +703,12 @@ export default function AdminPage() {
                       <div className="flex justify-between"><span className="text-muted-foreground">Submitted</span><span className="text-xs">{new Date(claim.submittedAt).toLocaleDateString()}</span></div>
                     </div>
 
-                    {/* AI analysis */}
-                    <div className={`p-3 rounded-lg border text-xs ${
-                      claim.aiAnalysis.approved
-                        ? "border-emerald-500/30 bg-emerald-500/5"
-                        : "border-amber-500/30 bg-amber-500/5"
-                    }`}>
+                    <div className="p-3 rounded-lg border border-primary/20 bg-primary/5 text-xs text-primary">
                       <div className="flex items-center gap-2 font-semibold mb-1">
-                        <Brain className="w-3.5 h-3.5" />
-                        AI Analysis · {claim.aiAnalysis.confidence}% confidence
-                        <Badge variant={claim.aiAnalysis.approved ? "default" : "secondary"} className="text-[10px]">
-                          {claim.aiAnalysis.approved ? "Approved" : "Needs Review"}
-                        </Badge>
+                        <CheckCircle className="w-3.5 h-3.5" />
+                        Beneficiary Signature Attached
                       </div>
-                      <p className="text-muted-foreground mb-1">{claim.aiAnalysis.reason}</p>
-                      <p><span className="text-muted-foreground">Merchant detected:</span> {claim.aiAnalysis.merchantNameDetected}</p>
-                      {claim.aiAnalysis.lineItems.length > 0 && (
-                        <p className="mt-1"><span className="text-muted-foreground">Items:</span> {claim.aiAnalysis.lineItems.join(" · ")}</p>
-                      )}
+                      <p className="text-muted-foreground">The beneficiary cryptographically authorized this payment amount.</p>
                     </div>
 
                     <div className="flex items-center justify-between gap-3">

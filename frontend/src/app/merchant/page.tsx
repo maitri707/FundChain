@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import DashboardLayout from "@/components/dashboard-layout";
 import {
   Store, Loader2, CheckCircle, Wallet, ArrowDownToLine,
-  AlertCircle, Upload, FileImage, Brain, ExternalLink,
+  AlertCircle, Upload, FileImage, PenTool, ExternalLink,
   Clock, XCircle, RefreshCw, ChevronRight, ArrowRight,
   ShieldCheck, Receipt,
 } from "lucide-react";
@@ -25,14 +25,14 @@ import {
 import { toast } from "sonner";
 import {
   useAccount, useReadContract, useWriteContract,
-  useWaitForTransactionReceipt, useConfig,
+  useWaitForTransactionReceipt, useConfig, useSignTypedData,
 } from "wagmi";
 import { formatEther, parseEther } from "viem";
 import { CONTRACT_ADDRESSES, ABIS } from "@/lib/contracts/config";
 import { readContract } from "@wagmi/core";
 import {
   addClaim, generateClaimId, getClaimsByMerchant,
-  updateClaim, type PendingClaim, type AIAnalysis,
+  updateClaim, type PendingClaim,
 } from "@/lib/claims-store";
 
 const CATEGORY_MAP = ["Food", "Healthcare", "Education", "Housing", "Agriculture", "Energy", "General"];
@@ -89,6 +89,7 @@ export default function MerchantPage() {
 >>>>>>> 5c3b65c05177c05fd64cb4caef74d6584cba6e32
 
   const { writeContract, data: hash, isPending, reset: resetWrite } = useWriteContract();
+  const { signTypedDataAsync } = useSignTypedData();
   const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash });
 
 <<<<<<< HEAD
@@ -130,10 +131,10 @@ export default function MerchantPage() {
   const [billFile, setBillFile] = useState<File | null>(null);
   const [billPreview, setBillPreview] = useState<string>("");
   const [isUploading, setIsUploading] = useState(false);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [billCID, setBillCID] = useState("");
-  const [aiResult, setAiResult] = useState<AIAnalysis | null>(null);
-  const [overrideAmount, setOverrideAmount] = useState("");
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [beneficiarySignature, setBeneficiarySignature] = useState("");
+  const [signatureDeadline, setSignatureDeadline] = useState(0);
   const [loadingAllocs, setLoadingAllocs] = useState(false);
 
   /* claim dialog */
@@ -177,8 +178,9 @@ export default function MerchantPage() {
     setBillFile(null);
     setBillPreview("");
     setBillCID("");
-    setAiResult(null);
-    setOverrideAmount("");
+    setPaymentAmount("");
+    setBeneficiarySignature("");
+    setSignatureDeadline(0);
   };
 
   const fetchBeneficiaryAllocations = async () => {
@@ -220,13 +222,13 @@ export default function MerchantPage() {
     setBillStep(2);
   };
 
-  const handleAnalyzeBill = async () => {
-    if (!billFile) return;
+  const handleUploadBill = async () => {
+    if (!billFile || !paymentAmount || isNaN(Number(paymentAmount)) || Number(paymentAmount) <= 0) {
+      return toast.error("Please provide a valid bill and amount");
+    }
     setIsUploading(true);
-    setIsAnalyzing(false);
     let cid = "";
 
-    // 1. Upload to IPFS
     try {
       const form = new FormData();
       form.append("file", billFile, billFile.name);
@@ -236,33 +238,79 @@ export default function MerchantPage() {
       setBillCID(cid);
       toast.success("Bill pinned to IPFS ✓");
     } catch {
-      toast.error("IPFS upload failed — continuing with analysis");
+      toast.error("IPFS upload failed, using local fallback");
       cid = `local_${Date.now()}`;
       setBillCID(cid);
     } finally {
       setIsUploading(false);
-    }
-
-    // 2. Analyze with Gemini Flash
-    setIsAnalyzing(true);
-    try {
-      const form = new FormData();
-      form.append("bill", billFile, billFile.name);
-      const res = await fetch("/api/verify-bill", { method: "POST", body: form });
-      const data = await res.json();
-      if (data.error) throw new Error(data.error);
-      setAiResult(data as AIAnalysis);
-      setOverrideAmount(data.extractedAmount);
       setBillStep(3);
+    }
+  };
+
+  const handleRequestSignature = async () => {
+    if (!address || selectedAllocIdx === null) return;
+    try {
+      const alloc = beneficiaryAllocations[selectedAllocIdx];
+      // Fetch nonce
+      const currentNonce = await readContract(config, {
+          address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
+          abi: ABIS.Treasury,
+          functionName: "nonces",
+          args: [beneficiaryAddr as `0x${string}`],
+      }) as bigint;
+
+      // Deadline: 10 minutes from now
+      const deadline = Math.floor(Date.now() / 1000) + 600;
+
+      const domain = {
+        name: "FundChain",
+        version: "1",
+        chainId: config.state.chainId,
+        verifyingContract: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
+      } as const;
+
+      const types = {
+        PaymentAuthorization: [
+          { name: "beneficiary", type: "address" },
+          { name: "merchant", type: "address" },
+          { name: "amount", type: "uint256" },
+          { name: "allocationIndex", type: "uint256" },
+          { name: "nonce", type: "uint256" },
+          { name: "deadline", type: "uint256" }
+        ],
+      } as const;
+
+      const message = {
+        beneficiary: beneficiaryAddr as `0x${string}`,
+        merchant: address as `0x${string}`,
+        amount: parseEther(paymentAmount),
+        allocationIndex: BigInt(alloc.realIdx),
+        nonce: currentNonce,
+        deadline: BigInt(deadline),
+      } as const;
+
+      if (address.toLowerCase() !== beneficiaryAddr.toLowerCase()) {
+        toast.warning(`Please switch your wallet to ${shortenAddress(beneficiaryAddr)} to sign.`);
+      }
+
+      const sig = await signTypedDataAsync({
+        domain,
+        types,
+        primaryType: "PaymentAuthorization",
+        message,
+      });
+
+      setSignatureDeadline(deadline);
+      setBeneficiarySignature(sig);
+      setBillStep(4);
+      toast.success("Authorization signed successfully!");
     } catch (e: any) {
-      toast.error("AI analysis failed: " + e.message);
-    } finally {
-      setIsAnalyzing(false);
+      toast.error("Signing failed: " + e.message);
     }
   };
 
   const handleSubmitClaim = () => {
-    if (selectedAllocIdx === null || !aiResult || !address || !merchantInfo) return;
+    if (selectedAllocIdx === null || !beneficiarySignature || !address || !merchantInfo) return;
     const alloc = beneficiaryAllocations[selectedAllocIdx];
     const claim: PendingClaim = {
       id: generateClaimId(),
@@ -273,10 +321,11 @@ export default function MerchantPage() {
       allocIdx: alloc.realIdx,
       schemeId: Number(alloc.schemeId),
       category: Number(alloc.category),
-      requestedAmount: overrideAmount || aiResult.extractedAmount,
+      requestedAmount: paymentAmount,
       billCID,
       billImageDataUrl: billPreview,
-      aiAnalysis: { ...aiResult, extractedAmount: overrideAmount || aiResult.extractedAmount },
+      signature: beneficiarySignature,
+      deadline: signatureDeadline,
       status: "pending",
       submittedAt: Date.now(),
     };
@@ -372,8 +421,8 @@ export default function MerchantPage() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {[
             { step: "1", icon: Wallet, label: "Enter Beneficiary", desc: "Paste the beneficiary's wallet address" },
-            { step: "2", icon: Upload, label: "Upload Bill", desc: "Upload the receipt or invoice image" },
-            { step: "3", icon: Brain, label: "AI Verifies", desc: "Gemini Flash extracts amount and validates" },
+            { step: "2", icon: Upload, label: "Upload & Amount", desc: "Upload the receipt and enter amount" },
+            { step: "3", icon: PenTool, label: "Sign Auth", desc: "Beneficiary authorizes via signature" },
             { step: "4", icon: ShieldCheck, label: "Admin Approves", desc: "Admin releases ETH from Treasury to you" },
           ].map((s) => (
             <div key={s.step} className="p-3 rounded-xl border bg-muted/10 text-sm">
@@ -477,7 +526,7 @@ export default function MerchantPage() {
               <Receipt className="w-5 h-5 text-primary" /> Submit Bill for Payment
             </DialogTitle>
             <DialogDescription>
-              {["Enter beneficiary wallet", "Select allocation", "Upload bill", "AI review", "Confirm"][billStep]}
+              {["Enter beneficiary wallet", "Select allocation", "Upload bill & amount", "Beneficiary authorization", "Confirm"][billStep]}
             </DialogDescription>
           </DialogHeader>
 
@@ -563,57 +612,35 @@ export default function MerchantPage() {
                   <Upload className="w-4 h-4 mr-2" /> Change Image
                 </Button>
               )}
+              <div className="space-y-1 mt-4">
+                <Label className="text-xs">Claim Amount (ETH)</Label>
+                <Input type="number" step="0.001" placeholder="0.1" value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} className="text-sm" />
+              </div>
             </div>
           )}
 
-          {/* Step 3: AI result */}
-          {billStep === 3 && aiResult && (
+          {/* Step 3: Require Signature */}
+          {billStep === 3 && selectedAlloc && (
             <div className="space-y-4">
-              <div className={`p-3 rounded-lg border text-sm ${aiResult.approved ? "border-emerald-500/30 bg-emerald-500/5" : "border-amber-500/30 bg-amber-500/5"}`}>
-                <div className="flex items-center gap-2 font-semibold mb-1">
-                  {aiResult.approved ? <CheckCircle className="w-4 h-4 text-emerald-400" /> : <AlertCircle className="w-4 h-4 text-amber-400" />}
-                  {aiResult.approved ? "Bill Verified" : "Review Required"} · {aiResult.confidence}% confidence
-                </div>
-                <p className="text-xs text-muted-foreground">{aiResult.reason}</p>
+              <div className="bg-muted/30 rounded-xl p-4 space-y-3 text-sm">
+                <p className="font-semibold">Review Request</p>
+                <div className="flex justify-between"><span className="text-muted-foreground">Beneficiary</span><span className="font-mono text-xs">{shortenAddress(beneficiaryAddr)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Amount</span><span className="font-bold text-primary">{paymentAmount} ETH</span></div>
+                {billCID && !billCID.startsWith("local_") && (
+                  <a href={`https://gateway.pinata.cloud/ipfs/${billCID}`} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">
+                    View Uploaded Bill <ExternalLink className="w-3 h-3 inline" />
+                  </a>
+                )}
               </div>
-
-              <div className="bg-muted/30 rounded-xl p-4 space-y-2 text-sm">
-                <div className="flex justify-between"><span className="text-muted-foreground">Merchant Detected</span><span className="font-medium">{aiResult.merchantNameDetected}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Category</span><Badge variant="outline">{aiResult.category}</Badge></div>
-                <Separator />
-                {aiResult.lineItems.map((item, i) => (
-                  <div key={i} className="text-xs text-muted-foreground">{item}</div>
-                ))}
-                <Separator />
-                <div className="flex justify-between font-bold">
-                  <span>Extracted Amount</span>
-                  <span className="text-primary">{aiResult.extractedAmount} ETH</span>
-                </div>
+              <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/5 text-sm text-amber-500">
+                <p className="font-semibold mb-1 flex items-center gap-1"><AlertCircle className="w-4 h-4" /> Beneficiary Signature Required</p>
+                <p className="text-xs">The beneficiary must tap and approve this transaction using their wallet ({shortenAddress(beneficiaryAddr)}).</p>
               </div>
-
-              <div className="space-y-1">
-                <Label className="text-xs">Override Amount (if needed)</Label>
-                <Input
-                  type="number"
-                  step="0.001"
-                  placeholder={aiResult.extractedAmount}
-                  value={overrideAmount}
-                  onChange={(e) => setOverrideAmount(e.target.value)}
-                  className="text-sm"
-                />
-              </div>
-
-              {billCID && !billCID.startsWith("local_") && (
-                <a href={`https://gateway.pinata.cloud/ipfs/${billCID}`} target="_blank" rel="noopener noreferrer"
-                  className="flex items-center gap-1 text-xs text-primary hover:underline">
-                  View Bill on IPFS <ExternalLink className="w-3 h-3" />
-                </a>
-              )}
             </div>
           )}
 
           {/* Step 4: Confirm */}
-          {billStep === 4 && aiResult && selectedAlloc && (
+          {billStep === 4 && beneficiarySignature && selectedAlloc && (
             <div className="space-y-4">
               <div className="bg-muted/30 rounded-xl p-4 space-y-3 text-sm">
                 <p className="font-semibold">Claim Summary</p>
@@ -622,12 +649,12 @@ export default function MerchantPage() {
                 <Separator />
                 <div className="flex justify-between text-base font-bold">
                   <span>Amount Requested</span>
-                  <span className="text-primary">{overrideAmount || aiResult.extractedAmount} ETH</span>
+                  <span className="text-primary">{paymentAmount} ETH</span>
                 </div>
               </div>
               <div className="bg-blue-500/5 border border-blue-500/20 rounded-lg p-3 text-xs text-blue-400">
                 <p className="font-semibold text-blue-300 mb-1">What happens next:</p>
-                <p>1. Claim is submitted to the admin with your bill and AI analysis</p>
+                <p>1. Claim is submitted to the admin with your bill and the cryptographic signature</p>
                 <p>2. Admin reviews and calls processPayment on-chain</p>
                 <p>3. Funds appear in your Pending Balance for withdrawal</p>
               </div>
@@ -656,16 +683,15 @@ export default function MerchantPage() {
                 </Button>
               )}
               {billStep === 2 && (
-                <Button onClick={handleAnalyzeBill} disabled={!billFile || isUploading || isAnalyzing}>
+                <Button onClick={handleUploadBill} disabled={!billFile || isUploading || !paymentAmount}>
                   {isUploading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Uploading to IPFS…</> :
-                   isAnalyzing ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Analyzing with AI…</> :
-                   <><Brain className="w-4 h-4 mr-2" /> Analyze Bill</>}
+                   <><Upload className="w-4 h-4 mr-2" /> Upload & Continue</>}
                 </Button>
               )}
-              {billStep === 3 && aiResult && (
+              {billStep === 3 && (
                 <>
                   <Button variant="ghost" onClick={() => setBillOpen(false)}>Cancel</Button>
-                  <Button onClick={() => setBillStep(4)}>Review Summary <ChevronRight className="w-4 h-4 ml-1" /></Button>
+                  <Button onClick={handleRequestSignature}><PenTool className="w-4 h-4 mr-2" /> Request Signature <ChevronRight className="w-4 h-4 ml-1" /></Button>
                 </>
               )}
               {billStep === 4 && (

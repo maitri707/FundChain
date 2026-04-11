@@ -1,16 +1,6 @@
 // Claims store — persisted in localStorage
 // Shared between merchant, beneficiary, and admin portals
 
-export interface AIAnalysis {
-  extractedAmount: string;   // in ETH
-  lineItems: string[];
-  merchantNameDetected: string;
-  category: string;
-  confidence: number;        // 0-100
-  approved: boolean;
-  reason: string;
-}
-
 export interface PendingClaim {
   id: string;
   merchantWallet: string;
@@ -20,10 +10,11 @@ export interface PendingClaim {
   allocIdx: number;          // index in getAllocations array (for processPayment)
   schemeId: number;
   category: number;          // 0-6 matching contract enum
-  requestedAmount: string;   // ETH string, from AI extraction
+  requestedAmount: string;   // ETH string
   billCID: string;           // IPFS CID
   billImageDataUrl: string;  // base64 preview for admin UI
-  aiAnalysis: AIAnalysis;
+  signature: string;         // EIP-712 Beneficiary signature
+  deadline: number;          // signature deadline
   status: "pending" | "approved" | "rejected";
   submittedAt: number;       // unix ms
   txHash?: string;
