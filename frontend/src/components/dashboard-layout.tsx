@@ -149,7 +149,7 @@ export default function DashboardLayout({ children, role }: DashboardLayoutProps
           </div>
 
           <div className="flex items-center space-x-4">
-            <Button variant="outline" size="icon" className="rounded-full">
+            <Button variant="outline" size="icon" className="rounded-none">
               <Bell className="w-4 h-4" />
             </Button>
             <ConnectButton showBalance={false} chainStatus="icon" accountStatus="avatar" />

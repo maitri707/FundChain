@@ -10,7 +10,15 @@ import {
   ChevronRight, 
   TrendingUp, 
   Clock, 
-  Lock 
+  Lock,
+  Activity,
+  CheckSquare,
+  Smartphone,
+  Wallet,
+  Code,
+  MessageCircle,
+  Mail,
+  Globe
 } from "lucide-react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { Button } from "@/components/ui/button";
@@ -109,7 +117,7 @@ export default function LandingPage() {
         {/* Core Value Proposition (Added content) */}
         <section id="features" className="py-24 md:py-32 bg-background border-b border-primary/10 overflow-hidden">
           <div className="container mx-auto px-4 max-w-7xl">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-20 items-center">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-20 items-center mb-24">
               <motion.div 
                 initial={{ opacity: 0, x: -30 }}
                 whileInView={{ opacity: 1, x: 0 }}
@@ -147,6 +155,82 @@ export default function LandingPage() {
                  </p>
               </motion.div>
             </div>
+
+            {/* Extended Features Grid */}
+            <motion.div 
+              variants={containerVariants}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, margin: "-50px" }}
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"
+            >
+              {[
+                { title: "Smart Contracts", desc: "Hard-coded rules ensure funds unlock only when specific conditions are met.", icon: Activity },
+                { title: "Direct Transfers", desc: "No middle-men. Funds go directly from the Treasury to the verified Beneficiary's wallet.", icon: ArrowRight },
+                { title: "Category Control", desc: "Tokens are earmarked for specific sectors (Food, Health, Education) and cannot be abused.", icon: CheckSquare },
+                { title: "Instant Settlement", desc: "Merchants get compensated in fiat or stablecoins immediately upon valid token redemption.", icon: Wallet }
+              ].map((feat, i) => (
+                <motion.div variants={itemVariants} key={i} className="border-2 border-primary/20 p-6 hover:border-primary hover:-translate-y-1 transition-all bg-background">
+                  <div className="w-10 h-10 bg-primary/10 flex items-center justify-center border border-primary/50 mb-4">
+                    <feat.icon className="w-5 h-5 text-primary" />
+                  </div>
+                  <h3 className="font-mono font-bold uppercase mb-2 text-primary">{feat.title}</h3>
+                  <p className="text-sm text-muted-foreground">{feat.desc}</p>
+                </motion.div>
+              ))}
+            </motion.div>
+          </div>
+        </section>
+
+        {/* How It Works Section */}
+        <section id="how-it-works" className="py-20 md:py-24 bg-muted/5 border-b border-primary/10">
+          <div className="container mx-auto px-4 max-w-7xl">
+            <motion.div 
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: "-50px" }}
+              className="mb-16 text-center max-w-3xl mx-auto"
+            >
+              <h2 className="text-3xl md:text-4xl font-black uppercase mb-4 leading-tight bg-foreground text-background inline-block px-4 py-2 border-2 border-primary/50">How It Works</h2>
+              <p className="text-muted-foreground text-base md:text-lg font-mono py-4 border-t border-b border-primary/20 mt-4">
+                The lifecycle of a subsidized token, fully visible on the blockchain.
+              </p>
+            </motion.div>
+
+            <motion.div 
+              variants={containerVariants}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, margin: "-50px" }}
+              className="relative"
+            >
+              {/* Connecting line for desktop */}
+              <div className="hidden md:block absolute top-10 left-[12.5%] right-[12.5%] h-[2px] bg-primary/20 z-0" />
+              
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+                {[
+                  { step: "01", title: "Allocation", icon: Lock, desc: "Government administrators or NGOs deploy a smart contract defining scheme rules, locking treasury funds, and whitelisting the wallets of verified beneficiaries." },
+                  { step: "02", title: "Claiming", icon: Smartphone, desc: "Eligible citizens securely connect their digital wallets to the FundChain portal to view and claim their allocated welfare balances into their account." },
+                  { step: "03", title: "Spending", icon: Store, desc: "Citizens visit a verified merchant (e.g., a grocery store for food stamps) and authorize a payment transfer directly from their wallet." },
+                  { step: "04", title: "Clearance", icon: Activity, desc: "The Smart Contract validates the merchant's category. If approved, funds are deducted from the citizen and instantly settled in the merchant's account." }
+                ].map((phase, i) => (
+                  <motion.div variants={itemVariants} key={i} className="flex flex-col items-center text-center relative group">
+                    {/* Number block */}
+                    <div className="bg-background z-10 p-2 mb-2">
+                       <div className="w-16 h-16 bg-primary/5 border-2 border-primary flex items-center justify-center rounded-none group-hover:bg-primary group-hover:text-background transition-colors duration-300">
+                         <phase.icon className="w-7 h-7 text-primary group-hover:text-background" />
+                       </div>
+                    </div>
+                    {/* Content */}
+                    <div className="mt-4 border border-primary/10 bg-background/50 p-6 flex-1 shadow-sm group-hover:border-primary/40 group-hover:shadow-[4px_4px_0_var(--color-primary)] transition-all w-full relative">
+                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-background px-2 font-mono text-primary font-bold text-sm border border-primary/20">Phase {phase.step}</div>
+                      <h3 className="text-lg font-black uppercase mb-3 mt-2">{phase.title}</h3>
+                      <p className="text-muted-foreground text-sm leading-relaxed">{phase.desc}</p>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+            </motion.div>
           </div>
         </section>
 
@@ -300,18 +384,78 @@ export default function LandingPage() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t-2 border-primary/20 py-12 bg-background font-mono">
-        <div className="container mx-auto px-4">
-          <div className="flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0 text-sm text-muted-foreground">
-            <div className="flex items-center space-x-3">
-              <img src="/icon.png" alt="FundChain Logo" className="w-6 h-6 object-contain rounded-none" />
-              <span className="font-bold text-foreground font-cursive text-xl">FundChain</span>
-              <span className="opacity-50 font-mono tracking-widest pl-2">:: [SYSTEM STATUS: ONLINE]</span>
+      <footer className="border-t border-primary/20 bg-muted/10 font-sans pt-16 pb-8">
+        <div className="container mx-auto px-4 max-w-7xl">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-16">
+            {/* Brand Column */}
+            <div className="col-span-1 md:col-span-1">
+              <Link href="/" className="flex items-center space-x-3 mb-6">
+                <img src="/icon.png" alt="FundChain Logo" className="w-8 h-8 object-contain rounded-none grayscale opacity-80" />
+                <span className="font-bold text-foreground font-cursive text-2xl">FundChain</span>
+              </Link>
+              <p className="text-muted-foreground text-sm leading-relaxed mb-6">
+                Rebuilding trust in public welfare through transparent, condition-bound programmable tokens. Ensuring the right aid reaches the right people.
+              </p>
+              <div className="flex items-center space-x-4">
+                <a href="#" className="w-10 h-10 border border-primary/20 flex items-center justify-center text-muted-foreground hover:bg-primary hover:text-background transition-all">
+                  <MessageCircle className="w-4 h-4" />
+                </a>
+                <a href="#" className="w-10 h-10 border border-primary/20 flex items-center justify-center text-muted-foreground hover:bg-primary hover:text-background transition-all">
+                  <Code className="w-4 h-4" />
+                </a>
+                <a href="#" className="w-10 h-10 border border-primary/20 flex items-center justify-center text-muted-foreground hover:bg-primary hover:text-background transition-all">
+                  <Mail className="w-4 h-4" />
+                </a>
+              </div>
             </div>
-            <div className="flex space-x-8 uppercase tracking-widest">
-              <Link href="#" className="hover:text-primary transition-colors hover:underline decoration-primary underline-offset-4">Docs</Link>
-              <Link href="#" className="hover:text-primary transition-colors hover:underline decoration-primary underline-offset-4">GitHub</Link>
-              <Link href="#" className="hover:text-primary transition-colors hover:underline decoration-primary underline-offset-4">Network</Link>
+
+            {/* Links Column 1 */}
+            <div className="col-span-1 justify-self-start md:justify-self-center">
+              <h4 className="font-mono uppercase font-bold text-foreground mb-6 tracking-wider text-sm">Platform</h4>
+              <ul className="space-y-4 text-sm text-muted-foreground">
+                <li><Link href="#features" className="hover:text-primary transition-colors">Features</Link></li>
+                <li><Link href="#how-it-works" className="hover:text-primary transition-colors">How it Works</Link></li>
+                <li><Link href="#impact" className="hover:text-primary transition-colors">Impact & Statistics</Link></li>
+                <li><Link href="/dashboard" className="hover:text-primary transition-colors">Stakeholder Portals</Link></li>
+              </ul>
+            </div>
+
+            {/* Links Column 2 */}
+            <div className="col-span-1 justify-self-start md:justify-self-center">
+              <h4 className="font-mono uppercase font-bold text-foreground mb-6 tracking-wider text-sm">Resources</h4>
+              <ul className="space-y-4 text-sm text-muted-foreground">
+                <li><Link href="#" className="hover:text-primary transition-colors">Documentation</Link></li>
+                <li><Link href="#" className="hover:text-primary transition-colors">Smart Contract Audits</Link></li>
+                <li><Link href="#" className="hover:text-primary transition-colors">Government Partnerships</Link></li>
+                <li><Link href="#" className="hover:text-primary transition-colors">Help Center</Link></li>
+              </ul>
+            </div>
+
+            {/* Status Column */}
+            <div className="col-span-1 justify-self-start md:justify-self-end">
+              <h4 className="font-mono uppercase font-bold text-foreground mb-6 tracking-wider text-sm">Network</h4>
+              <div className="bg-background border border-primary/20 p-4 font-mono text-xs">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-muted-foreground">Status:</span>
+                  <span className="text-emerald-500 flex items-center"><span className="w-2 h-2 bg-emerald-500 rounded-full mr-2 animate-pulse"></span>Online</span>
+                </div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-muted-foreground">Network:</span>
+                  <span>Sepolia Testnet</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Version:</span>
+                  <span>v1.0.0-beta</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-8 border-t border-primary/20 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-muted-foreground font-mono">
+            <p>© {new Date().getFullYear()} FundChain Initiative. Open Source Welfare Protocol.</p>
+            <div className="flex space-x-6">
+              <Link href="#" className="hover:text-primary transition-colors">Privacy Policy</Link>
+              <Link href="#" className="hover:text-primary transition-colors">Terms of Service</Link>
             </div>
           </div>
         </div>
