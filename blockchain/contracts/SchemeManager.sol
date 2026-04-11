@@ -140,7 +140,11 @@ contract SchemeManager is AccessControl, ReentrancyGuard {
         schemeExists(_schemeId)
     {
         require(schemes[_schemeId].active, "Scheme inactive");
-        require(!schemeEnrollments[_schemeId][_beneficiary], "Already enrolled");
+        
+        // If already enrolled, just return so we don't throw an RPC Error in the frontend allocation workflow
+        if (schemeEnrollments[_schemeId][_beneficiary]) {
+            return;
+        }
 
         schemeEnrollments[_schemeId][_beneficiary] = true;
         schemeBeneficiaries[_schemeId].push(_beneficiary);
