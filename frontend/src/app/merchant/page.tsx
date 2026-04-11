@@ -74,13 +74,14 @@ export default function MerchantPage() {
     abi: ABIS.MerchantRegistry,
     functionName: "getMerchant",
     args: address ? [address] : undefined,
-    query: { enabled: !!address },
+    query: { enabled: !!address, refetchInterval: 2000 },
   }) as { data: any | undefined; refetch: () => void };
 
   const { data: txCount } = useReadContract({
     address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
     abi: ABIS.Treasury,
     functionName: "transactionCount",
+    query: { refetchInterval: 2000 },
   });
 
   /* local state */
@@ -111,7 +112,7 @@ export default function MerchantPage() {
         ) {
           myTxs.push(tx);
         }
-      } catch {}
+      } catch { }
     }
     setTxHistory(myTxs.reverse());
   }, [txCount, address, config]);

@@ -99,7 +99,7 @@ export default function BeneficiaryPage() {
     abi: ABIS.BeneficiaryRegistry,
     functionName: "getActiveAllocations",
     args: address ? [address] : undefined,
-    query: { enabled: !!address },
+    query: { enabled: !!address, refetchInterval: 2000 },
   }) as { data: any[] | undefined; refetch: () => void };
 
   const { data: allAllocations, refetch: refetchAllAllocations } = useReadContract({
@@ -107,7 +107,7 @@ export default function BeneficiaryPage() {
     abi: ABIS.BeneficiaryRegistry,
     functionName: "getAllocations",
     args: address ? [address] : undefined,
-    query: { enabled: !!address },
+    query: { enabled: !!address, refetchInterval: 2000 },
   }) as { data: any[] | undefined; refetch: () => void };
 
   const { data: beneficiaryInfo } = useReadContract({
@@ -115,13 +115,14 @@ export default function BeneficiaryPage() {
     abi: ABIS.BeneficiaryRegistry,
     functionName: "getBeneficiary",
     args: address ? [address] : undefined,
-    query: { enabled: !!address },
+    query: { enabled: !!address, refetchInterval: 2000 },
   }) as { data: any | undefined };
 
   const { data: txCount } = useReadContract({
     address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
     abi: ABIS.Treasury,
     functionName: "transactionCount",
+    query: { refetchInterval: 2000 },
   });
 
   /* local state */
@@ -157,7 +158,7 @@ export default function BeneficiaryPage() {
           args: [BigInt(id)],
         }) as any;
         names[id] = s.name;
-      } catch {}
+      } catch { }
     }
     setSchemeNames(names);
   }, [allAllocations, config]);
@@ -182,7 +183,7 @@ export default function BeneficiaryPage() {
         )
       );
       setMerchants(details);
-    } catch {}
+    } catch { }
   }, [config]);
 
   /* fetch tx history for this beneficiary */
@@ -206,7 +207,7 @@ export default function BeneficiaryPage() {
         ) {
           myTxs.push(tx);
         }
-      } catch {}
+      } catch { }
     }
     setTxHistory(myTxs.reverse());
   }, [txCount, address, config]);
@@ -616,8 +617,8 @@ export default function BeneficiaryPage() {
               {spendStep === 3 && (
                 <Button onClick={handleSpend} disabled={isPending || isConfirming}>
                   {isPending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Confirm in Wallet…</> :
-                   isConfirming ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Processing…</> :
-                   "Confirm Payment"}
+                    isConfirming ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Processing…</> :
+                      "Confirm Payment"}
                 </Button>
               )}
               {spendStep === 4 && spendSuccess && (
