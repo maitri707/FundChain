@@ -129,8 +129,19 @@ export default function AdminPage() {
   const { address } = useAccount();
   const config = useConfig();
 
-  const { writeContract, data: hash, isPending, reset: resetWrite } = useWriteContract();
+  const { writeContract, data: hash, isPending, reset: resetWrite, error: txError } = useWriteContract();
   const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash });
+
+  // Expose detailed revert reasons to the UI instead of falling back to default MetaMask errors
+  useEffect(() => {
+    if (txError) {
+      console.error("WAGMI FULL ERROR:", txError);
+      const walkError = (err: any): any => err?.walk ? err.walk() : err;
+      const rootError = walkError(txError);
+      const reason = rootError?.cause?.reason || rootError?.details || txError.message || "Execution Reverted";
+      toast.error(`Smart Contract Error: ${reason}`, { duration: 8000 });
+    }
+  }, [txError]);
 
   /* reads */
   const { data: statsData, refetch: refetchStats } = useReadContract({
@@ -375,8 +386,10 @@ export default function AdminPage() {
   };
 
   /* derived */
-  const treasuryBalance = statsData ? Number(formatEther(statsData.balance || 0n)) : 0;
-  const txCount = statsData ? Number(statsData.txCount || 0n) : 0;
+  const tbRaw = statsData ? ((statsData as any).balance ?? (statsData as any)[0] ?? BigInt(0)) : BigInt(0);
+  const tcRaw = statsData ? ((statsData as any).txCount ?? (statsData as any)[5] ?? BigInt(0)) : BigInt(0);
+  const treasuryBalance = Number(formatEther(tbRaw));
+  const txCount = Number(tcRaw);
   const selectedScheme = schemes.find((s) => String(Number(s.id)) === allocSchemeId);
   const allocTotal = selectedScheme
     ? (Number(formatEther(selectedScheme.amountPerBeneficiary)) * allocBeneficiaries.length)

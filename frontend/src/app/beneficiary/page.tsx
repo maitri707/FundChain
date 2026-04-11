@@ -139,8 +139,18 @@ export default function BeneficiaryPage() {
   const [spendAmount, setSpendAmount] = useState("");
   const [spendSuccess, setSpendSuccess] = useState(false);
 
-  const { writeContract, data: hash, isPending, reset: resetWrite } = useWriteContract();
+  const { writeContract, data: hash, isPending, reset: resetWrite, error: txError } = useWriteContract();
   const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash });
+
+  useEffect(() => {
+    if (txError) {
+      console.error("WAGMI FULL ERROR:", txError);
+      const walkError = (err: any): any => err?.walk ? err.walk() : err;
+      const rootError = walkError(txError);
+      const reason = rootError?.cause?.reason || rootError?.details || txError.message || "Execution Reverted";
+      toast.error(`Smart Contract Error: ${reason}`, { duration: 8000 });
+    }
+  }, [txError]);
 
   const allocations = activeAllocations || [];
 
