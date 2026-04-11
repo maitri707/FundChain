@@ -41,7 +41,7 @@ export default function LandingPage() {
       <header className="fixed top-0 w-full z-50 border-b-2 border-primary/20 bg-background/90 backdrop-blur-md">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center space-x-3">
-            <img src="/icon.png" alt="FundChain Logo" className="w-8 h-8 md:w-9 md:h-9 object-contain rounded-none grayscale" />
+            <img src="/icon.png" alt="FundChain Logo" className="w-8 h-8 md:w-9 md:h-9 object-contain rounded-none" />
             <span className="text-2xl md:text-3xl font-bold tracking-tight font-cursive text-primary">FundChain</span>
           </Link>
           
@@ -140,7 +140,7 @@ export default function LandingPage() {
                 whileInView={{ opacity: 1, x: 0 }}
                 viewport={{ once: true, margin: "-100px" }}
                 transition={{ duration: 0.6, ease: "easeOut", delay: 0.2 }}
-                className="bg-primary/5 border border-primary/20 p-8 md:p-12 h-full flex flex-col justify-center shadow-[8px_8px_0_rgba(0,255,100,0.1)]"
+                className="bg-primary/5 border border-primary/20 p-8 md:p-12 h-full flex flex-col justify-center shadow-[8px_8px_0_var(--color-primary)]"
               >
                  <p className="font-cursive text-3xl md:text-4xl text-primary leading-relaxed md:leading-normal">
                    "A system where dignity is preserved and accountability is cryptographic. A new dawn for subsidized assistance."
@@ -288,7 +288,7 @@ export default function LandingPage() {
                 { label: "Latency", value: "0ms", icon: Clock },
                 { label: "Audit Rating", value: "A+", icon: ArrowRight },
               ].map((stat, i) => (
-                <motion.div variants={itemVariants} key={i} className="flex flex-col items-center text-center p-6 md:p-8 border-2 border-primary/30 rounded-none bg-background hover:-translate-y-2 transition-transform shadow-[8px_8px_0_rgba(0,255,100,0.1)]">
+                <motion.div variants={itemVariants} key={i} className="flex flex-col items-center text-center p-6 md:p-8 border-2 border-primary/30 rounded-none bg-background hover:-translate-y-2 transition-transform shadow-[8px_8px_0_var(--color-primary)]">
                   <stat.icon className="w-10 h-10 text-primary mb-4" />
                   <div className="text-4xl md:text-5xl font-mono mb-3 tracking-tight uppercase font-bold">{stat.value}</div>
                   <div className="text-xs md:text-sm text-muted-foreground uppercase tracking-widest font-mono border-t-2 border-primary/20 pt-3 w-full">{stat.label}</div>
@@ -304,7 +304,7 @@ export default function LandingPage() {
         <div className="container mx-auto px-4">
           <div className="flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0 text-sm text-muted-foreground">
             <div className="flex items-center space-x-3">
-              <img src="/icon.png" alt="FundChain Logo" className="w-6 h-6 object-contain rounded-none grayscale" />
+              <img src="/icon.png" alt="FundChain Logo" className="w-6 h-6 object-contain rounded-none" />
               <span className="font-bold text-foreground font-cursive text-xl">FundChain</span>
               <span className="opacity-50 font-mono tracking-widest pl-2">:: [SYSTEM STATUS: ONLINE]</span>
             </div>

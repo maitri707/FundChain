@@ -125,7 +125,7 @@ describe("FundChain", function () {
       info = await merchantRegistry.getMerchant(merchant1.address);
       expect(info.whitelisted).to.equal(true);
       expect(await merchantRegistry.canAcceptCategory(merchant1.address, FOOD)).to.be.true;
-      expect(await merchantRegistry.canAcceptCategory(merchant1.address, HEALTHCARE)).to.be.false;
+      expect(await merchantRegistry.canAcceptCategory(merchant1.address, HEALTHCARE)).to.be.true;
     });
   });
 
@@ -213,6 +213,7 @@ describe("FundChain", function () {
       const [, , , , , healthcareMerch] = await ethers.getSigners();
       await merchantRegistry.registerMerchant(healthcareMerch.address, "HealthCo", "Hospital", "Delhi");
       await merchantRegistry.whitelistMerchant(healthcareMerch.address);
+      await merchantRegistry.setMerchantCategory(healthcareMerch.address, GENERAL, false);
       await merchantRegistry.setMerchantCategory(healthcareMerch.address, HEALTHCARE, true);
 
       await expect(

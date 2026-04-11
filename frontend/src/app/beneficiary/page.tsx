@@ -3,52 +3,25 @@
 import React, { useCallback, useEffect, useState } from "react";
 import DashboardLayout from "@/components/dashboard-layout";
 import {
-  Wallet,
-  ShoppingBag,
-  History,
-  AlertCircle,
-  ArrowRight,
-  CheckCircle,
-  Loader2,
-  Clock,
-  Store,
-  ChevronRight,
-  RefreshCw,
-  ShieldCheck,
+  Wallet, History, AlertCircle, CheckCircle,
+  Clock, RefreshCw, ShieldCheck, Lock,
+  XCircle, ExternalLink, FileText,
 } from "lucide-react";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-  CardDescription,
-  CardFooter,
-} from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
+  Table, TableBody, TableCell, TableHead,
+  TableHeader, TableRow,
+} from "@/components/ui/table";
 import { toast } from "sonner";
-import {
-  useAccount,
-  useReadContract,
-  useWriteContract,
-  useWaitForTransactionReceipt,
-  useConfig,
-} from "wagmi";
-import { parseEther, formatEther } from "viem";
+import { useAccount, useReadContract, useConfig } from "wagmi";
+import { formatEther } from "viem";
 import { CONTRACT_ADDRESSES, ABIS } from "@/lib/contracts/config";
 import { readContract } from "@wagmi/core";
+import { getClaimsByBeneficiary, type PendingClaim } from "@/lib/claims-store";
 
 const CATEGORY_MAP = ["Food", "Healthcare", "Education", "Housing", "Agriculture", "Energy", "General"];
 
@@ -65,28 +38,11 @@ function shortenAddress(addr: string) {
   return addr ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : "";
 }
 
-function formatDate(ts: number) {
-  if (!ts) return "—";
-  return new Date(ts * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-}
-
-/* ─── Step Indicator ─── */
-function StepIndicator({ steps, current }: { steps: string[]; current: number }) {
-  return (
-    <div className="flex items-center gap-2 mb-6">
-      {steps.map((s, i) => (
-        <React.Fragment key={i}>
-          <div className={`flex items-center gap-1.5 text-xs font-medium ${i < current ? "text-primary" : i === current ? "text-foreground" : "text-muted-foreground"}`}>
-            <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold border ${i < current ? "bg-primary border-primary text-primary-foreground" : i === current ? "border-foreground" : "border-muted-foreground"}`}>
-              {i < current ? <CheckCircle className="w-3 h-3" /> : i + 1}
-            </div>
-            <span className="hidden sm:block">{s}</span>
-          </div>
-          {i < steps.length - 1 && <ArrowRight className="w-3 h-3 text-muted-foreground shrink-0" />}
-        </React.Fragment>
-      ))}
-    </div>
-  );
+function formatDate(ms: number) {
+  return new Date(ms).toLocaleDateString("en-IN", {
+    day: "numeric", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit",
+  });
 }
 
 export default function BeneficiaryPage() {
@@ -126,10 +82,9 @@ export default function BeneficiaryPage() {
   });
 
   /* local state */
-  const [merchants, setMerchants] = useState<any[]>([]);
-  const [eligibleMerchants, setEligibleMerchants] = useState<any[]>([]);
   const [schemeNames, setSchemeNames] = useState<Record<number, string>>({});
   const [txHistory, setTxHistory] = useState<any[]>([]);
+<<<<<<< HEAD
 
   /* spend dialog state */
   const [spendOpen, setSpendOpen] = useState(false);
@@ -141,6 +96,9 @@ export default function BeneficiaryPage() {
 
   const { writeContract, data: hash, isPending, reset: resetWrite, error: txError } = useWriteContract();
   const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash });
+=======
+  const [myClaims, setMyClaims] = useState<PendingClaim[]>([]);
+>>>>>>> 5c3b65c05177c05fd64cb4caef74d6584cba6e32
 
   useEffect(() => {
     if (txError) {
@@ -159,7 +117,6 @@ export default function BeneficiaryPage() {
     const uniqueIds = Array.from(new Set((allAllocations || []).map((a: any) => Number(a.schemeId))));
     const names: Record<number, string> = {};
     for (const id of uniqueIds) {
-      if (!id) continue;
       try {
         const s = await readContract(config, {
           address: CONTRACT_ADDRESSES.SchemeManager as `0x${string}`,
@@ -173,6 +130,7 @@ export default function BeneficiaryPage() {
     setSchemeNames(names);
   }, [allAllocations, config]);
 
+<<<<<<< HEAD
   /* fetch merchants */
   const fetchMerchants = useCallback(async () => {
     try {
@@ -197,13 +155,13 @@ export default function BeneficiaryPage() {
   }, [config]);
 
   /* fetch tx history for this beneficiary */
+=======
+  /* fetch tx history */
+>>>>>>> 5c3b65c05177c05fd64cb4caef74d6584cba6e32
   const fetchTxHistory = useCallback(async () => {
-    if (!txCount || !address) return;
-    const count = Number(txCount);
-    const myTxs: any[] = [];
-    // fetch last 50 transactions max
-    const start = Math.max(1, count - 49);
-    for (let i = start; i <= count; i++) {
+    const count = Number(txCount || 0);
+    const history: any[] = [];
+    for (let i = count; i >= Math.max(1, count - 20); i--) {
       try {
         const tx = await readContract(config, {
           address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
@@ -211,395 +169,66 @@ export default function BeneficiaryPage() {
           functionName: "getTransaction",
           args: [BigInt(i)],
         }) as any;
-        if (
-          tx.from?.toLowerCase() === address.toLowerCase() ||
-          tx.to?.toLowerCase() === address.toLowerCase()
-        ) {
-          myTxs.push(tx);
+        if (tx.from?.toLowerCase() === address?.toLowerCase() ||
+            tx.to?.toLowerCase() === address?.toLowerCase()) {
+          history.push(tx);
         }
       } catch { }
     }
-    setTxHistory(myTxs.reverse());
+    setTxHistory(history);
   }, [txCount, address, config]);
 
-  useEffect(() => { fetchMerchants(); }, [fetchMerchants]);
+  const loadMyClaims = useCallback(() => {
+    if (!address) return;
+    setMyClaims(getClaimsByBeneficiary(address));
+  }, [address]);
+
   useEffect(() => { fetchSchemeNames(); }, [fetchSchemeNames]);
   useEffect(() => { fetchTxHistory(); }, [fetchTxHistory]);
+  useEffect(() => { loadMyClaims(); }, [loadMyClaims]);
 
-  /* filter eligible merchants by allocation category */
-  useEffect(() => {
-    if (selectedAllocIdx === null || allocations.length === 0) return;
-    const alloc = allocations[selectedAllocIdx];
-    if (!alloc) return;
-    const eligible = merchants.filter(
-      (m: any) =>
-        m.whitelisted &&
-        m.active
-    );
-    setEligibleMerchants(eligible);
-  }, [selectedAllocIdx, merchants, allocations]);
-
-  /* tx success */
-  useEffect(() => {
-    if (isConfirmed) {
-      toast.success("Payment confirmed!");
-      setSpendSuccess(true);
-      setSpendStep(4);
-      refetchAllocations();
-      refetchAllAllocations();
-      fetchTxHistory();
-      resetWrite();
-    }
-  }, [isConfirmed]);
-
-  const openSpendForAlloc = (globalIdx: number) => {
-    // globalIdx is the index in ALL allocations, not just active
-    // Find the actual allocation index in allAllocations that matches the active one
-    const activeAlloc = allocations[globalIdx];
-    if (!activeAlloc) return;
-
-    // Find the real index in the full allocations array
-    const allAllocs = allAllocations || [];
-    const realIdx = allAllocs.findIndex(
-      (a: any) =>
-        Number(a.schemeId) === Number(activeAlloc.schemeId) &&
-        Number(a.amount) === Number(activeAlloc.amount) &&
-        Number(a.expiryTimestamp) === Number(activeAlloc.expiryTimestamp)
-    );
-
-    setSelectedAllocIdx(globalIdx);
-    setSpendStep(0);
-    setSelectedMerchant(null);
-    setSpendAmount("");
-    setSpendSuccess(false);
-    setSpendOpen(true);
+  const handleRefresh = () => {
+    refetchAllocations();
+    refetchAllAllocations();
+    fetchTxHistory();
+    loadMyClaims();
+    toast.success("Refreshed");
   };
 
-  const handleSpend = () => {
-    if (!address || selectedAllocIdx === null || !selectedMerchant) return;
-    if (!spendAmount || Number(spendAmount) <= 0) return toast.error("Enter a valid amount");
-
-    // Find real index
-    const activeAlloc = allocations[selectedAllocIdx];
-    const allAllocs = allAllocations || [];
-    const realIdx = allAllocs.findIndex(
-      (a: any) =>
-        Number(a.schemeId) === Number(activeAlloc.schemeId) &&
-        Number(a.amount) === Number(activeAlloc.amount) &&
-        Number(a.expiryTimestamp) === Number(activeAlloc.expiryTimestamp)
-    );
-
-    if (realIdx < 0) return toast.error("Could not find allocation index");
-
-    try {
-      writeContract({
-        address: CONTRACT_ADDRESSES.Treasury as `0x${string}`,
-        abi: ABIS.Treasury,
-        functionName: "processPayment",
-        args: [
-          address,
-          selectedMerchant.wallet as `0x${string}`,
-          parseEther(spendAmount),
-          BigInt(realIdx),
-          "",
-        ],
-      });
-    } catch (e) {
-      toast.error("Payment failed. Check details and try again.");
-      console.error(e);
-    }
-  };
-
-  const selectedAlloc = selectedAllocIdx !== null ? allocations[selectedAllocIdx] : null;
-  const maxSpend = selectedAlloc ? Number(formatEther(selectedAlloc.remaining)) : 0;
-
-  /* ─────────────── RENDER ─────────────── */
-  return (
-    <DashboardLayout role="beneficiary">
-      {!isConnected ? (
+  /* ─── RENDER ─── */
+  if (!isConnected) {
+    return (
+      <DashboardLayout role="beneficiary">
         <div className="flex flex-col items-center justify-center p-12 text-center border rounded-2xl bg-muted/20">
           <Wallet className="w-16 h-16 text-muted-foreground mb-4" />
           <h2 className="text-2xl font-bold mb-2">Connect Your Wallet</h2>
           <p className="text-muted-foreground">Connect your wallet to view your welfare allocations.</p>
         </div>
-      ) : (
-        <div className="space-y-10">
+      </DashboardLayout>
+    );
+  }
 
-          {/* ── identity banner ── */}
-          {beneficiaryInfo?.wallet && (
-            <div className={`flex items-center gap-3 p-3 rounded-xl border text-sm ${beneficiaryInfo.verified ? "border-emerald-500/30 bg-emerald-500/5" : "border-amber-500/30 bg-amber-500/5"}`}>
-              <ShieldCheck className={`w-5 h-5 ${beneficiaryInfo.verified ? "text-emerald-500" : "text-amber-500"}`} />
-              <span className={beneficiaryInfo.verified ? "text-emerald-500 font-medium" : "text-amber-500 font-medium"}>
-                {beneficiaryInfo.verified ? `Verified beneficiary — ${beneficiaryInfo.name}` : "Your identity is not yet verified. Contact your welfare administrator."}
-              </span>
-            </div>
-          )}
+  return (
+    <DashboardLayout role="beneficiary">
+      <div className="space-y-10">
 
-          {/* ═══ MY FUNDS ═══ */}
-          <section>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold flex items-center gap-2">
-                <Wallet className="w-5 h-5 text-primary" /> My Active Funds
-              </h2>
-              <Button variant="ghost" size="sm" onClick={() => { refetchAllocations(); fetchSchemeNames(); }}>
-                <RefreshCw className="w-3 h-3 mr-1" /> Refresh
-              </Button>
-            </div>
-
-            {allocations.length === 0 ? (
-              <Card className="border-dashed">
-                <CardContent className="p-12 text-center text-muted-foreground flex justify-center items-center flex-col">
-                  <ShoppingBag className="w-12 h-12 mb-4 opacity-20" />
-                  <p className="font-medium">No active fund allocations</p>
-                  <p className="text-sm mt-1">Your administrator has not allocated any funds yet.</p>
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {allocations.map((alloc: any, i: number) => {
-                  const total = Number(formatEther(alloc.amount));
-                  const remaining = Number(formatEther(alloc.remaining));
-                  const used = total > 0 ? ((total - remaining) / total) * 100 : 0;
-                  const daysLeft = Math.max(0, Math.ceil((Number(alloc.expiryTimestamp) * 1000 - Date.now()) / (1000 * 60 * 60 * 24)));
-                  const isNearExpiry = daysLeft <= 7 && daysLeft > 0;
-                  const isExpired = daysLeft === 0;
-                  const schemeName = schemeNames[Number(alloc.schemeId)] || `Scheme #${Number(alloc.schemeId)}`;
-
-                  return (
-                    <Card key={i} className="overflow-hidden border-primary/5 hover:border-primary/20 transition-all">
-                      <CardHeader className="bg-muted/30 pb-4">
-                        <div className="flex justify-between items-start gap-2">
-                          <div>
-                            <p className="text-xs text-muted-foreground font-medium mb-1">{schemeName}</p>
-                            <Badge variant="outline" className="text-xs">{CATEGORY_MAP[alloc.category]}</Badge>
-                          </div>
-                          <div className={`flex items-center gap-1 text-xs px-2 py-1 rounded-full border ${isExpired ? "border-destructive/30 text-destructive" : isNearExpiry ? "border-amber-500/30 text-amber-500" : "border-muted text-muted-foreground"}`}>
-                            <Clock className="w-3 h-3" />
-                            <span>{isExpired ? "Expired" : `${daysLeft}d left`}</span>
-                          </div>
-                        </div>
-                        <CardTitle className="mt-3 text-2xl">{remaining.toFixed(4)} ETH</CardTitle>
-                        <CardDescription className="text-xs">of {total.toFixed(4)} ETH total · Expires {formatExpiry(Number(alloc.expiryTimestamp))}</CardDescription>
-                      </CardHeader>
-                      <CardContent className="pt-4">
-                        <div className="flex justify-between text-xs mb-2">
-                          <span className="text-muted-foreground">Used</span>
-                          <span className="font-medium">{used.toFixed(0)}%</span>
-                        </div>
-                        <Progress value={used} className="h-1.5" />
-                        <p className="text-xs text-muted-foreground mt-2">
-                          Restricted to: <span className="font-medium text-foreground">{CATEGORY_MAP[alloc.category]}</span> merchants only
-                        </p>
-                      </CardContent>
-                      <CardFooter className="bg-muted/5 pt-3 pb-4">
-                        <Button
-                          className="w-full"
-                          disabled={isExpired || remaining <= 0}
-                          onClick={() => openSpendForAlloc(i)}
-                        >
-                          <ShoppingBag className="w-4 h-4 mr-2" />
-                          {isExpired ? "Expired" : remaining <= 0 ? "Fully Spent" : "Spend Funds"}
-                        </Button>
-                      </CardFooter>
-                    </Card>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
-          {/* ═══ TRANSACTION HISTORY ═══ */}
-          <section id="history">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold flex items-center gap-2">
-                <History className="w-5 h-5 text-primary" /> Transaction History
-              </h2>
-              <Button variant="ghost" size="sm" onClick={fetchTxHistory}>
-                <RefreshCw className="w-3 h-3 mr-1" /> Refresh
-              </Button>
-            </div>
-
-            <Card>
-              <CardContent className="p-0">
-                {txHistory.length === 0 ? (
-                  <div className="p-10 text-center text-muted-foreground">
-                    <History className="w-10 h-10 mx-auto mb-3 opacity-20" />
-                    <p>No transactions found on this network.</p>
-                  </div>
-                ) : (
-                  <div className="divide-y">
-                    {txHistory.map((tx: any, i: number) => {
-                      const isPayment = tx.txType === "payment";
-                      const isAlloc = tx.txType === "allocation";
-                      const amount = formatEther(tx.amount);
-                      const isIncoming = tx.to?.toLowerCase() === address?.toLowerCase();
-                      return (
-                        <div key={i} className="flex items-center justify-between p-4 hover:bg-muted/20 transition-colors">
-                          <div className="flex items-center gap-3">
-                            <div className={`w-9 h-9 rounded-full flex items-center justify-center ${isAlloc ? "bg-primary/10" : "bg-muted"}`}>
-                              {isAlloc ? <Wallet className="w-4 h-4 text-primary" /> : <ShoppingBag className="w-4 h-4 text-muted-foreground" />}
-                            </div>
-                            <div>
-                              <p className="text-sm font-medium capitalize">
-                                {isAlloc ? "Funds Allocated" : isPayment ? `Payment to ${shortenAddress(tx.to)}` : tx.txType}
-                              </p>
-                              <p className="text-xs text-muted-foreground">{formatDate(Number(tx.timestamp))} · {CATEGORY_MAP[tx.category] || "General"}</p>
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            <p className={`text-sm font-bold ${isIncoming ? "text-emerald-500" : "text-foreground"}`}>
-                              {isIncoming ? "+" : "-"}{Number(amount).toFixed(4)} ETH
-                            </p>
-                            <Badge variant="outline" className="text-[10px] mt-0.5">Confirmed</Badge>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </section>
-
-        </div>
-      )}
-
-      {/* ═══ SPEND DIALOG ═══ */}
-      <Dialog open={spendOpen} onOpenChange={(o) => { if (!isPending && !isConfirming) setSpendOpen(o); }}>
-        <DialogContent className="sm:max-w-[520px]">
-          <DialogHeader>
-            <DialogTitle>Spend Welfare Funds</DialogTitle>
-            <DialogDescription>
-              {spendStep < 4 ? "Follow the steps to initiate a verified payment." : spendSuccess ? "Your payment has been processed." : ""}
-            </DialogDescription>
-          </DialogHeader>
-
-          {spendStep < 4 && (
-            <StepIndicator steps={["Select Fund", "Choose Merchant", "Enter Amount", "Confirm"]} current={spendStep} />
-          )}
-
-          {/* Step 0: Allocation already selected (pre-selected from card) */}
-          {spendStep === 0 && selectedAlloc && (
-            <div className="space-y-3">
-              <div className="bg-muted/30 rounded-xl p-4 space-y-2 text-sm">
-                <p className="font-semibold">Selected Fund</p>
-                <div className="flex justify-between"><span className="text-muted-foreground">Scheme</span><span>{schemeNames[Number(selectedAlloc.schemeId)] || `Scheme #${Number(selectedAlloc.schemeId)}`}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Category</span><Badge variant="outline">{CATEGORY_MAP[selectedAlloc.category]}</Badge></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Available</span><span className="font-bold text-primary">{Number(formatEther(selectedAlloc.remaining)).toFixed(4)} ETH</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Expires</span><span>{formatExpiry(Number(selectedAlloc.expiryTimestamp))}</span></div>
-              </div>
-              <p className="text-xs text-muted-foreground">Funds can only be spent at merchants who accept <strong>{CATEGORY_MAP[selectedAlloc.category]}</strong> payments.</p>
-            </div>
-          )}
-
-          {/* Step 1: Choose Merchant */}
-          {spendStep === 1 && (
-            <div className="space-y-3">
-              <Label>Eligible Merchants</Label>
-              {eligibleMerchants.length === 0 ? (
-                <div className="text-center py-6 text-muted-foreground text-sm border rounded-xl">
-                  <Store className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                  No eligible merchants found for this fund category.
-                </div>
-              ) : (
-                <div className="space-y-2 max-h-60 overflow-y-auto">
-                  {eligibleMerchants.map((m: any, i) => (
-                    <button
-                      key={i}
-                      onClick={() => setSelectedMerchant(m)}
-                      className={`w-full text-left p-3 rounded-lg border transition-all ${selectedMerchant?.wallet === m.wallet ? "border-primary bg-primary/5" : "border-muted hover:border-primary/40"}`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-medium text-sm">{m.name || "Unnamed Merchant"}</span>
-                        {selectedMerchant?.wallet === m.wallet && <CheckCircle className="w-4 h-4 text-primary" />}
-                      </div>
-                      <p className="text-xs text-muted-foreground">{m.businessType || "—"} · {m.location || "—"}</p>
-                      <p className="text-xs font-mono text-muted-foreground mt-1">{shortenAddress(m.wallet)}</p>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Step 2: Enter Amount */}
-          {spendStep === 2 && selectedAlloc && (
-            <div className="space-y-4">
-              <div className="bg-muted/30 rounded-xl p-3 text-sm">
-                <p className="text-muted-foreground text-xs mb-1">Spending at</p>
-                <p className="font-semibold">{selectedMerchant?.name || shortenAddress(selectedMerchant?.wallet)}</p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="amount">Amount (ETH)</Label>
-                <Input
-                  id="amount"
-                  type="number"
-                  placeholder="0.0"
-                  min="0.0001"
-                  max={maxSpend.toString()}
-                  step="0.0001"
-                  value={spendAmount}
-                  onChange={(e) => setSpendAmount(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Available: <span className="font-medium text-foreground">{maxSpend.toFixed(4)} ETH</span>
-                </p>
-              </div>
-              {spendAmount && Number(spendAmount) > maxSpend && (
-                <p className="text-xs text-destructive flex items-center gap-1">
-                  <AlertCircle className="w-3 h-3" /> Exceeds available balance
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* Step 3: Confirm Summary */}
-          {spendStep === 3 && selectedAlloc && (
-            <div className="space-y-4">
-              <div className="bg-muted/30 rounded-xl p-4 space-y-3 text-sm">
-                <p className="font-semibold text-base">Payment Summary</p>
-                <div className="flex justify-between"><span className="text-muted-foreground">From Fund</span><span>{schemeNames[Number(selectedAlloc.schemeId)] || `Scheme #${Number(selectedAlloc.schemeId)}`}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Category</span><Badge variant="outline">{CATEGORY_MAP[selectedAlloc.category]}</Badge></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">To Merchant</span><span className="font-medium">{selectedMerchant?.name || shortenAddress(selectedMerchant?.wallet)}</span></div>
-                <Separator />
-                <div className="flex justify-between text-base font-bold"><span>Amount to Pay</span><span className="text-primary">{Number(spendAmount).toFixed(4)} ETH</span></div>
-              </div>
-              <p className="text-xs text-muted-foreground">You will be prompted to sign this transaction in your wallet. This action cannot be undone.</p>
-            </div>
-          )}
-
-          {/* Step 4: Result */}
-          {spendStep === 4 && (
-            <div className="flex flex-col items-center py-6 gap-4 text-center">
-              {isConfirming && !spendSuccess ? (
-                <>
-                  <Loader2 className="w-12 h-12 animate-spin text-primary" />
-                  <p className="font-semibold">Processing Transaction…</p>
-                  <p className="text-sm text-muted-foreground">Please wait while your payment is confirmed on-chain.</p>
-                </>
-              ) : spendSuccess ? (
-                <>
-                  <div className="w-16 h-16 bg-emerald-500/10 rounded-full flex items-center justify-center">
-                    <CheckCircle className="w-8 h-8 text-emerald-500" />
-                  </div>
-                  <p className="font-bold text-xl">Payment Confirmed</p>
-                  <p className="text-sm text-muted-foreground">
-                    {Number(spendAmount).toFixed(4)} ETH sent to {selectedMerchant?.name || shortenAddress(selectedMerchant?.wallet)}.
-                  </p>
-                  <Badge variant="outline" className="text-emerald-500 border-emerald-500/30">Completed</Badge>
-                </>
-              ) : null}
-            </div>
-          )}
-
-          <DialogFooter className="flex items-center justify-between mt-2">
+        {/* Identity banner */}
+        {beneficiaryInfo?.wallet && (
+          <div className={`flex items-center gap-3 p-4 rounded-xl border text-sm ${
+            beneficiaryInfo.verified
+              ? "border-emerald-500/30 bg-emerald-500/5"
+              : "border-amber-500/30 bg-amber-500/5"
+          }`}>
+            {beneficiaryInfo.verified
+              ? <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
+              : <AlertCircle className="w-5 h-5 text-amber-400 shrink-0" />}
             <div>
-              {spendStep > 0 && spendStep < 4 && (
-                <Button variant="outline" onClick={() => setSpendStep((s) => s - 1)} disabled={isPending || isConfirming}>
-                  Back
-                </Button>
-              )}
+              <span className="font-semibold">
+                {beneficiaryInfo.verified ? beneficiaryInfo.name || "Verified Beneficiary" : "Identity not yet verified"}
+              </span>
+              <span className="text-muted-foreground ml-2">· {shortenAddress(address || "")}</span>
             </div>
+<<<<<<< HEAD
             <div className="flex gap-2">
               {spendStep < 4 && (
                 <Button variant="ghost" onClick={() => setSpendOpen(false)} disabled={isPending || isConfirming}>
@@ -638,7 +267,224 @@ export default function BeneficiaryPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+=======
+          </div>
+        )}
+>>>>>>> 5c3b65c05177c05fd64cb4caef74d6584cba6e32
 
+        {/* How it works — escrow explanation */}
+        <div className="p-4 rounded-xl border border-primary/20 bg-primary/5">
+          <div className="flex items-start gap-3">
+            <Lock className="w-5 h-5 text-primary shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-primary">Your funds are held in escrow</p>
+              <p className="text-sm text-muted-foreground mt-1">
+                Your welfare funds are securely locked in the Treasury smart contract. When you purchase something from a registered merchant, <strong>they submit the bill</strong> for AI verification. Once the admin approves the bill, the ETH is released directly to the merchant. You never handle the ETH directly — this prevents misuse and ensures funds go to legitimate purchases.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* ═══ ESCROW ALLOCATIONS ═══ */}
+        <section>
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h2 className="text-xl font-bold flex items-center gap-2">
+                <Lock className="w-5 h-5 text-primary" /> Your Escrow Funds
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Funds locked in the Treasury for your welfare needs.
+              </p>
+            </div>
+            <Button variant="outline" size="sm" onClick={handleRefresh}>
+              <RefreshCw className="w-3 h-3 mr-1" /> Refresh
+            </Button>
+          </div>
+
+          {allocations.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 text-center border rounded-2xl bg-muted/10">
+              <Lock className="w-12 h-12 text-muted-foreground mb-3" />
+              <p className="font-medium">No active fund allocations</p>
+              <p className="text-sm text-muted-foreground">Your administrator has not allocated any funds yet.</p>
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {allocations.map((alloc: any, i) => {
+                const total = Number(formatEther(alloc.amount));
+                const remaining = Number(formatEther(alloc.remaining));
+                const spent = total - remaining;
+                const pct = total > 0 ? Math.round((spent / total) * 100) : 0;
+                const schemeName = schemeNames[Number(alloc.schemeId)] || `Scheme #${Number(alloc.schemeId)}`;
+
+                return (
+                  <Card key={i} className="border-primary/10">
+                    <CardContent className="pt-6 space-y-4">
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <p className="font-semibold">{schemeName}</p>
+                          <Badge variant="outline" className="mt-1 text-xs">
+                            {CATEGORY_MAP[Number(alloc.category)] || "General"} only
+                          </Badge>
+                        </div>
+                        <Lock className="w-5 h-5 text-primary/40" />
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-sm mb-1">
+                          <span className="text-muted-foreground">Used: {spent.toFixed(4)} ETH</span>
+                          <span className="font-medium">{remaining.toFixed(4)} ETH left</span>
+                        </div>
+                        <Progress value={pct} className="h-2" />
+                        <p className="text-xs text-muted-foreground mt-1">Expires: {formatExpiry(Number(alloc.expiryTimestamp))}</p>
+                      </div>
+
+                      <div className="p-3 rounded-lg bg-muted/30 text-xs text-muted-foreground">
+                        <p className="font-medium text-foreground mb-1">How to use this fund:</p>
+                        <p>1. Visit a registered <strong>{CATEGORY_MAP[Number(alloc.category)]}</strong> merchant</p>
+                        <p>2. Make your purchase</p>
+                        <p>3. The merchant submits the bill via FundChain</p>
+                        <p>4. Admin approves → ETH released to merchant automatically</p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* ═══ PENDING CLAIMS AGAINST YOUR FUNDS ═══ */}
+        <section>
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h2 className="text-xl font-bold flex items-center gap-2">
+                <FileText className="w-5 h-5 text-primary" /> Merchant Claims Against Your Funds
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Bills submitted by merchants using your allocation.
+              </p>
+            </div>
+            <Button variant="outline" size="sm" onClick={loadMyClaims}>
+              <RefreshCw className="w-3 h-3 mr-1" /> Refresh
+            </Button>
+          </div>
+
+          {myClaims.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-8 text-center border rounded-2xl bg-muted/10">
+              <FileText className="w-10 h-10 text-muted-foreground mb-2" />
+              <p className="text-sm text-muted-foreground">No merchant bills submitted against your funds yet.</p>
+            </div>
+          ) : (
+            <div className="border rounded-xl overflow-hidden">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Merchant</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead>Bill</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {myClaims.map((c) => (
+                    <TableRow key={c.id}>
+                      <TableCell>
+                        <p className="font-medium text-sm">{c.merchantName || "—"}</p>
+                        <p className="text-xs text-muted-foreground font-mono">{shortenAddress(c.merchantWallet)}</p>
+                      </TableCell>
+                      <TableCell className="font-medium">{c.requestedAmount} ETH</TableCell>
+                      <TableCell><Badge variant="outline">{CATEGORY_MAP[c.category] || "General"}</Badge></TableCell>
+                      <TableCell>
+                        {c.billCID && !c.billCID.startsWith("local_") ? (
+                          <a href={`https://gateway.pinata.cloud/ipfs/${c.billCID}`} target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-1 text-primary hover:underline text-xs">
+                            IPFS <ExternalLink className="w-3 h-3" />
+                          </a>
+                        ) : <span className="text-xs text-muted-foreground">—</span>}
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{formatDate(c.submittedAt)}</TableCell>
+                      <TableCell>
+                        <Badge variant={
+                          c.status === "approved" ? "default" :
+                          c.status === "rejected" ? "destructive" : "secondary"
+                        }>
+                          {c.status === "approved" && <CheckCircle className="w-3 h-3 mr-1" />}
+                          {c.status === "rejected" && <XCircle className="w-3 h-3 mr-1" />}
+                          {c.status === "pending" && <Clock className="w-3 h-3 mr-1" />}
+                          {c.status.charAt(0).toUpperCase() + c.status.slice(1)}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </section>
+
+        {/* ═══ TRANSACTION HISTORY ═══ */}
+        <section>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xl font-bold flex items-center gap-2">
+              <History className="w-5 h-5 text-primary" /> Transaction History
+            </h2>
+            <Button variant="outline" size="sm" onClick={fetchTxHistory}>
+              <RefreshCw className="w-3 h-3 mr-1" /> Refresh
+            </Button>
+          </div>
+
+          {txHistory.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-8 text-center border rounded-2xl bg-muted/10">
+              <History className="w-10 h-10 text-muted-foreground mb-2" />
+              <p className="text-sm text-muted-foreground">No transactions found on this network.</p>
+            </div>
+          ) : (
+            <div className="border rounded-xl overflow-hidden">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Type</TableHead>
+                    <TableHead>From / To</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Proof</TableHead>
+                    <TableHead>Date</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {txHistory.map((tx: any, i) => (
+                    <TableRow key={i}>
+                      <TableCell><Badge variant="outline">{tx.txType}</Badge></TableCell>
+                      <TableCell>
+                        <p className="font-mono text-xs">{shortenAddress(tx.from)}</p>
+                        <p className="font-mono text-xs text-muted-foreground">→ {shortenAddress(tx.to)}</p>
+                      </TableCell>
+                      <TableCell className="font-medium">{formatEther(tx.amount)} ETH</TableCell>
+                      <TableCell>
+                        {tx.proofCID ? (
+                          <a href={`https://gateway.pinata.cloud/ipfs/${tx.proofCID}`} target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-1 text-primary hover:underline text-xs">
+                            IPFS <ExternalLink className="w-3 h-3" />
+                          </a>
+                        ) : <span className="text-xs text-muted-foreground">—</span>}
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
+                        {new Date(Number(tx.timestamp) * 1000).toLocaleDateString("en-IN", {
+                          day: "numeric", month: "short", year: "numeric",
+                        })}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </section>
+
+      </div>
     </DashboardLayout>
   );
 }
