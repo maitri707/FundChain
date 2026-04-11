@@ -69,12 +69,10 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen bg-background flex flex-col">
       {/* Minimal header */}
-      <header className="border-b px-8 h-16 flex items-center justify-between">
-        <Link href="/" className="flex items-center space-x-2">
-          <div className="bg-primary p-1.5 rounded-lg">
-            <ShieldCheck className="w-5 h-5 text-primary-foreground" />
-          </div>
-          <span className="text-xl font-bold tracking-tight">FundChain</span>
+      <header className="border-b px-8 h-16 flex items-center justify-between border-primary/20 bg-background/90 backdrop-blur-md">
+        <Link href="/" className="flex items-center space-x-3">
+          <img src="/icon.png" alt="FundChain Logo" className="w-8 h-8 object-contain rounded-none" />
+          <span className="text-2xl font-bold tracking-tight font-cursive text-primary">FundChain</span>
         </Link>
         <ConnectButton showBalance={false} chainStatus="icon" accountStatus="avatar" />
       </header>

@@ -81,11 +81,11 @@ export default function DashboardLayout({ children, role }: DashboardLayoutProps
   return (
     <div className="flex h-screen bg-background overflow-hidden">
       {/* Sidebar */}
-      <aside className="w-64 border-r bg-muted/30 flex flex-col shrink-0">
+      <aside className="w-64 border-r bg-muted/30 flex flex-col shrink-0 border-primary/20">
         {/* Logo */}
-        <div className="p-6 border-b border-muted/50">
+        <div className="p-6 border-b border-primary/20">
           <Link href="/" className="flex items-center space-x-3">
-            <img src="/icon.png" alt="FundChain Logo" className="w-8 h-8 object-contain rounded-none grayscale" />
+            <img src="/icon.png" alt="FundChain Logo" className="w-8 h-8 object-contain rounded-none" />
             <span className="text-2xl font-bold tracking-tight font-cursive text-primary">FundChain</span>
           </Link>
           {/* Role badge */}
