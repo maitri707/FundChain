@@ -84,31 +84,7 @@ export default function BeneficiaryPage() {
   /* local state */
   const [schemeNames, setSchemeNames] = useState<Record<number, string>>({});
   const [txHistory, setTxHistory] = useState<any[]>([]);
-<<<<<<< HEAD
-
-  /* spend dialog state */
-  const [spendOpen, setSpendOpen] = useState(false);
-  const [spendStep, setSpendStep] = useState(0); // 0=allocation 1=merchant 2=amount 3=confirm 4=result
-  const [selectedAllocIdx, setSelectedAllocIdx] = useState<number | null>(null);
-  const [selectedMerchant, setSelectedMerchant] = useState<any | null>(null);
-  const [spendAmount, setSpendAmount] = useState("");
-  const [spendSuccess, setSpendSuccess] = useState(false);
-
-  const { writeContract, data: hash, isPending, reset: resetWrite, error: txError } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash });
-=======
   const [myClaims, setMyClaims] = useState<PendingClaim[]>([]);
->>>>>>> 5c3b65c05177c05fd64cb4caef74d6584cba6e32
-
-  useEffect(() => {
-    if (txError) {
-      console.error("WAGMI FULL ERROR:", txError);
-      const walkError = (err: any): any => err?.walk ? err.walk() : err;
-      const rootError = walkError(txError);
-      const reason = rootError?.cause?.reason || rootError?.details || txError.message || "Execution Reverted";
-      toast.error(`Smart Contract Error: ${reason}`, { duration: 8000 });
-    }
-  }, [txError]);
 
   const allocations = activeAllocations || [];
 
@@ -130,34 +106,7 @@ export default function BeneficiaryPage() {
     setSchemeNames(names);
   }, [allAllocations, config]);
 
-<<<<<<< HEAD
-  /* fetch merchants */
-  const fetchMerchants = useCallback(async () => {
-    try {
-      const addrs = await readContract(config, {
-        address: CONTRACT_ADDRESSES.MerchantRegistry as `0x${string}`,
-        abi: ABIS.MerchantRegistry,
-        functionName: "getAllMerchants",
-        args: [],
-      }) as string[];
-      const details = await Promise.all(
-        addrs.map((a) =>
-          readContract(config, {
-            address: CONTRACT_ADDRESSES.MerchantRegistry as `0x${string}`,
-            abi: ABIS.MerchantRegistry,
-            functionName: "getMerchant",
-            args: [a],
-          })
-        )
-      );
-      setMerchants(details);
-    } catch { }
-  }, [config]);
-
-  /* fetch tx history for this beneficiary */
-=======
   /* fetch tx history */
->>>>>>> 5c3b65c05177c05fd64cb4caef74d6584cba6e32
   const fetchTxHistory = useCallback(async () => {
     const count = Number(txCount || 0);
     const history: any[] = [];
@@ -228,49 +177,8 @@ export default function BeneficiaryPage() {
               </span>
               <span className="text-muted-foreground ml-2">· {shortenAddress(address || "")}</span>
             </div>
-<<<<<<< HEAD
-            <div className="flex gap-2">
-              {spendStep < 4 && (
-                <Button variant="ghost" onClick={() => setSpendOpen(false)} disabled={isPending || isConfirming}>
-                  Cancel
-                </Button>
-              )}
-              {spendStep === 0 && (
-                <Button onClick={() => setSpendStep(1)}>
-                  Choose Merchant <ChevronRight className="w-4 h-4 ml-1" />
-                </Button>
-              )}
-              {spendStep === 1 && (
-                <Button onClick={() => setSpendStep(2)} disabled={!selectedMerchant}>
-                  Continue <ChevronRight className="w-4 h-4 ml-1" />
-                </Button>
-              )}
-              {spendStep === 2 && (
-                <Button
-                  onClick={() => setSpendStep(3)}
-                  disabled={!spendAmount || Number(spendAmount) <= 0 || Number(spendAmount) > maxSpend}
-                >
-                  Review <ChevronRight className="w-4 h-4 ml-1" />
-                </Button>
-              )}
-              {spendStep === 3 && (
-                <Button onClick={handleSpend} disabled={isPending || isConfirming}>
-                  {isPending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Confirm in Wallet…</> :
-                    isConfirming ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Processing…</> :
-                      "Confirm Payment"}
-                </Button>
-              )}
-              {spendStep === 4 && spendSuccess && (
-                <Button onClick={() => setSpendOpen(false)}>Done</Button>
-              )}
-            </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-=======
           </div>
         )}
->>>>>>> 5c3b65c05177c05fd64cb4caef74d6584cba6e32
 
         {/* How it works — escrow explanation */}
         <div className="p-4 rounded-xl border border-primary/20 bg-primary/5">
