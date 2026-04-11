@@ -3,6 +3,8 @@ pragma solidity ^0.8.24;
 
 import "@openzeppelin/contracts/access/AccessControl.sol";
 import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
+import "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import "./SchemeManager.sol";
 import "./BeneficiaryRegistry.sol";
 import "./MerchantRegistry.sol";
@@ -12,7 +14,7 @@ import "./MerchantRegistry.sol";
  * @notice Core contract — holds funds, enforces escrow, processes payments,
  *         manages multi-sig approvals, and handles fund reclamation
  */
-contract Treasury is AccessControl, ReentrancyGuard {
+contract Treasury is AccessControl, ReentrancyGuard, EIP712 {
     bytes32 public constant ADMIN_ROLE = keccak256("ADMIN_ROLE");
     bytes32 public constant APPROVER_ROLE = keccak256("APPROVER_ROLE");
 
@@ -71,6 +73,14 @@ contract Treasury is AccessControl, ReentrancyGuard {
     uint256 public multiSigThreshold; // amount above which multi-sig is required
     uint256 public requiredApprovals;
 
+    // EIP-712 typed data for beneficiary payment authorizations
+    bytes32 public constant PAYMENT_AUTHORIZATION_TYPEHASH = keccak256(
+        "PaymentAuthorization(address beneficiary,address merchant,uint256 amount,uint256 allocationIndex,uint256 nonce,uint256 deadline)"
+    );
+
+    // Nonce per beneficiary to prevent signature replay
+    mapping(address => uint256) public nonces;
+
     event FundsDeposited(address indexed depositor, uint256 amount);
     event FundsAllocated(
         uint256 indexed schemeId,
@@ -95,7 +105,7 @@ contract Treasury is AccessControl, ReentrancyGuard {
         address _schemeManager,
         address _beneficiaryRegistry,
         address _merchantRegistry
-    ) {
+    ) EIP712("FundChain", "1") {
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
         _grantRole(ADMIN_ROLE, msg.sender);
         _grantRole(APPROVER_ROLE, msg.sender);
@@ -104,7 +114,7 @@ contract Treasury is AccessControl, ReentrancyGuard {
         beneficiaryRegistry = BeneficiaryRegistry(_beneficiaryRegistry);
         merchantRegistry = MerchantRegistry(_merchantRegistry);
 
-        multiSigThreshold = 1 ether; // amounts above 1 ETH need multi-sig
+        multiSigThreshold = 1 ether;
         requiredApprovals = 2;
     }
 
@@ -294,6 +304,104 @@ contract Treasury is AccessControl, ReentrancyGuard {
             merchantCategory,
             alloc.schemeId,
             "payment",
+            _proofCID
+        );
+
+        emit PaymentProcessed(_beneficiary, _merchant, _amount, merchantCategory, alloc.schemeId);
+    }
+
+    /**
+     * @notice Process a payment using an EIP-712 beneficiary signature as authorization.
+     *         Anyone (merchant or admin) can call this once a valid signature + IPFS CID exist.
+     * @param _beneficiary  Beneficiary who signed the authorization
+     * @param _merchant     Approved merchant to receive funds
+     * @param _amount       Amount to release (must be <= allocation remaining)
+     * @param _allocationIndex  Index in beneficiary's full allocations array
+     * @param _proofCID     IPFS CID of the uploaded bill — must be non-empty
+     * @param _deadline     Unix timestamp after which signature is invalid
+     * @param _signature    EIP-712 signature from beneficiary
+     */
+    function processPaymentWithSignature(
+        address _beneficiary,
+        address _merchant,
+        uint256 _amount,
+        uint256 _allocationIndex,
+        string calldata _proofCID,
+        uint256 _deadline,
+        bytes calldata _signature
+    ) external nonReentrant {
+        // 1. Deadline check
+        require(block.timestamp <= _deadline, "Authorization expired");
+
+        // 2. CID must exist — proof of bill upload
+        require(bytes(_proofCID).length > 0, "Proof CID required");
+
+        // 3. Merchant must be whitelisted and active
+        MerchantRegistry.Merchant memory merch = merchantRegistry.getMerchant(_merchant);
+        require(merch.whitelisted && merch.active, "Merchant not whitelisted or inactive");
+
+        // 4. Verify EIP-712 signature from beneficiary
+        uint256 currentNonce = nonces[_beneficiary];
+        bytes32 structHash = keccak256(abi.encode(
+            PAYMENT_AUTHORIZATION_TYPEHASH,
+            _beneficiary,
+            _merchant,
+            _amount,
+            _allocationIndex,
+            currentNonce,
+            _deadline
+        ));
+        bytes32 digest = _hashTypedDataV4(structHash);
+        address signer = ECDSA.recover(digest, _signature);
+        require(signer == _beneficiary, "Invalid beneficiary signature");
+
+        // 5. Consume nonce (prevents replay)
+        nonces[_beneficiary] = currentNonce + 1;
+
+        // 6. Validate allocation and process payment (same checks as processPayment)
+        BeneficiaryRegistry.Allocation[] memory allocs = beneficiaryRegistry.getAllocations(_beneficiary);
+        require(_allocationIndex < allocs.length, "Invalid allocation index");
+
+        BeneficiaryRegistry.Allocation memory alloc = allocs[_allocationIndex];
+        require(alloc.active, "Allocation not active");
+        require(alloc.remaining >= _amount, "Insufficient allocation");
+        require(block.timestamp <= alloc.expiryTimestamp, "Allocation expired");
+
+        Category merchantCategory = Category(uint8(alloc.category));
+
+        require(
+            merchantRegistry.canAcceptCategory(
+                _merchant,
+                MerchantRegistry.Category(uint8(merchantCategory))
+            ),
+            "Merchant cannot accept this category"
+        );
+
+        // 7. Execute
+        beneficiaryRegistry.spendFunds(
+            _beneficiary,
+            _allocationIndex,
+            _amount,
+            BeneficiaryRegistry.Category(uint8(merchantCategory))
+        );
+
+        merchantRegistry.recordPayment(
+            _merchant,
+            _beneficiary,
+            _amount,
+            MerchantRegistry.Category(uint8(merchantCategory))
+        );
+
+        schemeManager.updateSpent(alloc.schemeId, _amount);
+        totalSpent += _amount;
+
+        _recordTransaction(
+            _beneficiary,
+            _merchant,
+            _amount,
+            merchantCategory,
+            alloc.schemeId,
+            "signed-payment",
             _proofCID
         );
 
