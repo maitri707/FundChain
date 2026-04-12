@@ -1,6 +1,6 @@
 # FundChain: Programmable Welfare Distribution System
 
-![FundChain Overview](frontend/public/readme-image.png)
+![FundChain Overview](frontend/public/readme2.png)
 
 **Description:** Government welfare schemes often face massive inefficiencies, delays, and corruption in fund distribution due to manual processing, lack of transparency, and poor beneficiary verification.
 
