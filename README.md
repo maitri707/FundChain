@@ -1,5 +1,7 @@
 # FundChain: Programmable Welfare Distribution System
 
+![FundChain Overview](frontend/public/readme2.png)
+
 **Description:** Government welfare schemes often face massive inefficiencies, delays, and corruption in fund distribution due to manual processing, lack of transparency, and poor beneficiary verification.
 
 **Objective:** To develop a blockchain-based programmable system that ensures transparent, automated, and corruption-free welfare distribution.
@@ -8,6 +10,11 @@
 *   **Efficient Delivery**: Ensures fast and corruption-free welfare delivery via automated escrow releases.
 *   **Enhanced Trust**: Builds absolute public trust through immutable financial transparency and public ledgers.
 *   **Reduced Overhead**: Reduces administrative bottlenecks and removes manual disbursement errors.
+
+---
+
+## Problem Statement
+Traditional welfare distribution systems are plagued by fund misappropriation, extensive bureaucratic delays, and a severe lack of transparency. When aid is distributed as raw cash, there is no programmatic guarantee that the funds are spent on their intended purpose, leading to massive inefficiencies and a loss of public trust in aid initiatives.
 
 ---
 
