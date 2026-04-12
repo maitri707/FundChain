@@ -11,6 +11,11 @@
 
 ---
 
+## Problem Statement
+Traditional welfare distribution systems are plagued by fund misappropriation, extensive bureaucratic delays, and a severe lack of transparency. When aid is distributed as raw cash, there is no programmatic guarantee that the funds are spent on their intended purpose, leading to massive inefficiencies and a loss of public trust in aid initiatives.
+
+---
+
 ## Technical Architecture Overview
 
 FundChain relies on a highly modular Smart Contract infrastructure written in Solidity 0.8.28, operating on the Ethereum Virtual Machine (EVM). The logic is segregated into four primary smart contracts:
