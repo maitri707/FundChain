@@ -100,7 +100,7 @@ export default function LandingPage() {
                     <ChevronRight className="ml-4 w-5 h-5 group-hover:translate-x-2 transition-transform" />
                   </Button>
                 </Link>
-                <Link href="#features">
+                <Link href="/pitch">
                   <Button size="lg" variant="outline" className="h-14 px-10 text-lg font-bold rounded-none border-foreground/30 hover:border-foreground transition-all uppercase tracking-widest font-mono">
                     Discover How
                   </Button>
