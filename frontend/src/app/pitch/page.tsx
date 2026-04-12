@@ -15,7 +15,7 @@ interface Metric {
 
 const metrics: Metric[] = [
   { name: 'End-to-End Transparency', metric: 'Blockchain Auditability', target: '100% on-chain tracking' },
-  { name: 'Claim Verification', metric: 'Gemini AI Analysis', target: '<3s receipt extraction' },
+  { name: 'Claim Verification', metric: 'Admin / On-chain Validation', target: 'Instant processing' },
   { name: 'Role-Based Access', metric: 'Admin, Beneficiary, Merchant', target: 'Zero unauthorized access' },
   { name: 'Restricted Spending', metric: 'Escrow Control Logic', target: '0% leakage' },
   { name: 'Decentralized Proof', metric: 'IPFS / Pinata Storage', target: 'Immutable records' },
@@ -27,7 +27,7 @@ const CORE_REQUIREMENTS = [
   { title: "Rule-Based Fund Usage", description: "Beneficiaries must only spend allocated funds at approved, whitelisted category merchants." },
   { title: "Transparent & Auditable", description: "Every transaction, from Treasury allocation to merchant settlement, must be verifiable on-chain." },
   { title: "Zero Misuse Mechanisms", description: "The beneficiary never possesses actual ETH; the Smart Contract pays merchants directly." },
-  { title: "AI-Powered Automation", description: "Automate bill verification using Gemini AI before admin approval." },
+  { title: "Admin Verification", description: "Secure manual verification of claims by authorized administrators." },
   { title: "Decentralized Proof", description: "All bills and receipts must be immutably stored on IPFS for absolute proof." }
 ];
 
@@ -81,9 +81,6 @@ export default function PitchPage() {
       {/* Absolute top nav */}
       <div className="absolute top-0 left-0 w-full p-6 flex justify-between items-center z-50 border-b border-primary/10 bg-background/80 backdrop-blur-sm">
         <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-primary/10 border border-primary/50 flex items-center justify-center">
-                <Network className="w-5 h-5 text-primary" />
-            </div>
             <span className="font-bold text-xl uppercase tracking-tighter text-foreground">FundChain</span>
         </div>
         <Link href="/">
@@ -105,7 +102,7 @@ export default function PitchPage() {
           className="max-w-5xl mx-auto text-center space-y-8"
         >
           <div className="mb-12 flex justify-center">
-            <div className="w-32 h-32 border-4 border-primary bg-primary/5 flex items-center justify-center animate-pulse shadow-[8px_8px_0_var(--color-primary)] overflow-hidden p-4">
+            <div className="w-32 h-32 border-4 border-primary bg-primary/5 flex items-center justify-center overflow-hidden p-4">
                 <img src="/icon.png" alt="FundChain Logo" className="w-full h-full object-contain" />
             </div>
           </div>
@@ -247,7 +244,7 @@ export default function PitchPage() {
                Introducing FundChain
              </h2>
              <p className="text-muted-foreground font-mono mt-6 border-y border-primary/20 py-4">
-               A programmable welfare system merging Blockchain trust with AI intelligence.
+               A programmable welfare system merging Blockchain trust with absolute transparency.
              </p>
           </div>
 
@@ -279,15 +276,15 @@ export default function PitchPage() {
                className="border-2 border-primary/20 p-8 md:p-12 hover:border-primary shadow-[8px_8px_0_var(--color-foreground)] bg-background transition-all"
             >
               <div className="w-16 h-16 bg-primary flex items-center justify-center mb-8 border border-foreground/20">
-                <Cpu className="w-8 h-8 text-primary-foreground" />
+                <FileCheck className="w-8 h-8 text-primary-foreground" />
               </div>
               <h3 className="font-black text-2xl md:text-3xl uppercase mb-6 text-foreground">
-                AI Driven Verification
+                Admin Driven Verification
               </h3>
               <p className="text-muted-foreground font-mono text-sm leading-relaxed space-y-4">
-                Powered by <span className="text-primary font-bold">Google Generative AI (Gemini)</span> for real-time proof checks.
+                Powered by <span className="text-primary font-bold">cryptographic proofs</span> and rigorous admin oversight.
                 <br/><br/>
-                Extracts amounts, categorizes merchants, and flags frauds instantly before an Admin approves to release Funds on-chain.
+                Ensures accurate amounts, categorizes merchants, and flags frauds before an Admin approves to release Funds on-chain.
               </p>
             </motion.div>
           </div>
@@ -309,7 +306,7 @@ export default function PitchPage() {
               {[
                 { val: "3", desc: "Distinct Roles" },
                 { val: "100%", desc: "On-chain Logic" },
-                { val: "<5s", desc: "AI Verification" },
+                { val: "100%", desc: "Verifiability" },
                 { val: "$0", desc: "Middleman Loss" },
               ].map((stat, i) => (
                 <div key={i} className="border-2 border-primary/20 p-6 text-center hover:border-primary transition-colors bg-primary/5">
@@ -322,6 +319,10 @@ export default function PitchPage() {
             <div className="bg-background border-2 border-primary/20 p-8 md:p-12 text-left">
               <h3 className="text-2xl font-black uppercase mb-10 text-center tracking-widest border-b border-primary/20 pb-4">System Architecture</h3>
               
+              <div className="mb-12 flex justify-center">
+                <img src="/sysarch.png" alt="System Architecture" className="w-full max-w-6xl border-2 border-primary/20" />
+              </div>
+
               <div className="grid md:grid-cols-2 gap-10">
                 <div className="space-y-6">
                   <div className="flex items-center gap-4 mb-6">
@@ -349,14 +350,14 @@ export default function PitchPage() {
                 <div className="space-y-6">
                   <div className="flex items-center gap-4 mb-6">
                     <div className="w-10 h-10 border border-primary/50 flex items-center justify-center bg-primary/5">
-                        <Brain className="w-5 h-5 text-primary" />
+                        <FileCheck className="w-5 h-5 text-primary" />
                     </div>
-                    <h4 className="text-xl font-bold uppercase tracking-widest">Verifiable AI</h4>
+                    <h4 className="text-xl font-bold uppercase tracking-widest">Verifiable Proofs</h4>
                   </div>
                   <ul className="space-y-4 font-mono text-sm text-muted-foreground">
                     <li className="flex items-start gap-3">
-                      <FileCheck className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-                      <span><strong>Gemini Multimodal:</strong> Structures invoices into evaluation pairs.</span>
+                      <ShieldCheck className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                      <span><strong>Admin Dashboard:</strong> Streamlines invoice and claim evaluation.</span>
                     </li>
                     <li className="flex items-start gap-3">
                       <Building2 className="w-4 h-4 text-primary shrink-0 mt-0.5" />
@@ -368,6 +369,44 @@ export default function PitchPage() {
                     </li>
                   </ul>
                 </div>
+              </div>
+            </div>
+
+            {/* Tech Stack Table */}
+            <div className="mt-16 bg-background border-2 border-primary/20 p-8 md:p-12 text-left">
+              <h3 className="text-2xl font-black uppercase mb-10 text-center tracking-widest border-b border-primary/20 pb-4">Tech Stack</h3>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left font-mono text-sm">
+                  <thead>
+                    <tr className="border-b-2 border-primary/20 bg-primary/5">
+                      <th className="p-4 font-bold uppercase tracking-widest">Category</th>
+                      <th className="p-4 font-bold uppercase tracking-widest">Technology</th>
+                      <th className="p-4 font-bold uppercase tracking-widest">Purpose</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className="border-b border-primary/10 hover:bg-primary/5 transition-colors">
+                      <td className="p-4 font-bold">Frontend</td>
+                      <td className="p-4">Next.js, React, Tailwind CSS</td>
+                      <td className="p-4 text-muted-foreground">User interface and application logic</td>
+                    </tr>
+                    <tr className="border-b border-primary/10 hover:bg-primary/5 transition-colors">
+                      <td className="p-4 font-bold">Smart Contracts</td>
+                      <td className="p-4">Solidity, Hardhat</td>
+                      <td className="p-4 text-muted-foreground">On-chain logic, escrow, and registries</td>
+                    </tr>
+                    <tr className="border-b border-primary/10 hover:bg-primary/5 transition-colors">
+                      <td className="p-4 font-bold">Web3 Integration</td>
+                      <td className="p-4">Ethers.js / Viem, MetaMask</td>
+                      <td className="p-4 text-muted-foreground">Blockchain interaction and wallet connection</td>
+                    </tr>
+                    <tr className="border-b border-primary/10 hover:bg-primary/5 transition-colors">
+                      <td className="p-4 font-bold">Storage</td>
+                      <td className="p-4">IPFS / Pinata</td>
+                      <td className="p-4 text-muted-foreground">Decentralized storage for receipts and bills</td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
             </div>
           </div>
