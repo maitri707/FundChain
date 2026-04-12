@@ -618,9 +618,17 @@ export default function AdminPage() {
           
           if (genericMsg.includes("ECDSAInvalidSignatureLength") || genericMsg.includes("ECDSAInvalidSignature")) {
               reasonMsg = "Cryptographic signature is corrupted or invalid.";
+          } else if (genericMsg.includes("Allocation already exhausted") || reasonMsg.includes("Allocation already exhausted")) {
+              reasonMsg = "This allocation has already been fully spent. Reject this claim.";
+          } else if (genericMsg.includes("Allocation expired") || reasonMsg.includes("Allocation expired")) {
+              reasonMsg = "This allocation has expired. Reject this claim.";
+          } else if (genericMsg.includes("Allocation deactivated") || reasonMsg.includes("Allocation deactivated")) {
+              reasonMsg = "This allocation is inactive. Reject this claim.";
+          } else if (genericMsg.includes("Insufficient allocation balance") || reasonMsg.includes("Insufficient allocation balance")) {
+              reasonMsg = "Not enough remaining balance in this allocation.";
           }
 
-          toast.error("Contract Verification Failed: " + reasonMsg);
+          toast.error("Verification Failed: " + reasonMsg);
           setIsApprovingClaim(false);
           return;
         }

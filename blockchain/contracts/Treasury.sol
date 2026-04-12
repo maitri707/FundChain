@@ -259,7 +259,11 @@ contract Treasury is AccessControl, ReentrancyGuard, EIP712 {
         require(_allocationIndex < allocs.length, "Invalid allocation index");
 
         BeneficiaryRegistry.Allocation memory alloc = allocs[_allocationIndex];
-        require(alloc.active, "Allocation not active");
+        if (!alloc.active) {
+            if (alloc.remaining == 0) revert("Allocation already exhausted");
+            if (block.timestamp > alloc.expiryTimestamp) revert("Allocation expired");
+            revert("Allocation deactivated");
+        }
         require(alloc.remaining >= _amount, "Insufficient allocation");
         require(block.timestamp <= alloc.expiryTimestamp, "Allocation expired");
 
@@ -363,7 +367,11 @@ contract Treasury is AccessControl, ReentrancyGuard, EIP712 {
         require(_allocationIndex < allocs.length, "Invalid allocation index");
 
         BeneficiaryRegistry.Allocation memory alloc = allocs[_allocationIndex];
-        require(alloc.active, "Allocation not active");
+        if (!alloc.active) {
+            if (alloc.remaining == 0) revert("Allocation already exhausted");
+            if (block.timestamp > alloc.expiryTimestamp) revert("Allocation expired");
+            revert("Allocation deactivated");
+        }
         require(alloc.remaining >= _amount, "Insufficient allocation");
         require(block.timestamp <= alloc.expiryTimestamp, "Allocation expired");
 
