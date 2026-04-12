@@ -1,5 +1,7 @@
 # FundChain: Programmable Welfare Distribution System
 
+![FundChain Overview](frontend/public/readme-image.png)
+
 **Description:** Government welfare schemes often face massive inefficiencies, delays, and corruption in fund distribution due to manual processing, lack of transparency, and poor beneficiary verification.
 
 **Objective:** To develop a blockchain-based programmable system that ensures transparent, automated, and corruption-free welfare distribution.
