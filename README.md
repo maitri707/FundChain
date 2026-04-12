@@ -72,16 +72,16 @@ Traditional distributions provide raw cash, which leaves room for fund misapprop
 
 ### Blockchain Backend Subsystem
 *   **Ecosystem**: Ethereum EVM (Local Hardhat Node & Sepolia Testnet).
+*   **Infrastructure**: Google Cloud Web3 Ethereum Sepolia Faucet utilized for testnet deployments.
 *   **Language**: Solidity 0.8.28.
 *   **Compiler & Framework**: Hardhat & Hardhat Ignition for deployment pipelines.
 *   **Security Primitives**: OpenZeppelin v5 Contracts (Utilized for RBAC, ReentrancyGuard, EIP-712 signature verification, and ECDSA arithmetic).
 *   **Client Libraries**: Ethers.js v6.
-*   **Testing**: Chai Matchers, Hardhat Network Helpers for time-manipulation.
 
 ### Frontend Client Subsystem
 *   **Framework**: Next.js 16 App Router (React 19).
 *   **Styling**: Tailwind CSS v4, Framer Motion for micro-animations, shadcn/ui.
-*   **Web3 Connectivity**: Wagmi, Viem, and RainbowKit.
+*   **Web3 Connectivity**: Wagmi, Viem, RainbowKit, and MetaMask (for provider injection and EIP-712 off-chain signing).
 *   **Data Visualization**: Recharts for dashboard analytics.
 *   **Decentralized Storage**: Pinata SDK for IPFS media pinning.
 
