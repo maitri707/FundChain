@@ -4,10 +4,10 @@ import MerchantRegistryArtifact from './abi/MerchantRegistry.json';
 import TreasuryArtifact from './abi/Treasury.json';
 
 export const CONTRACT_ADDRESSES = {
-  SchemeManager: "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512",
-  BeneficiaryRegistry: "0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0",
-  MerchantRegistry: "0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9",
-  Treasury: "0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9",
+  SchemeManager: "0xbb658A505329630F964C049eFDcDaD8f5e0eD385",
+  BeneficiaryRegistry: "0x0262818642cD972584D542aDe41e866aeaa80297",
+  MerchantRegistry: "0x1b30427507ED5B00bDA29678B998E3355F2F92B5",
+  Treasury: "0xAE51Fd4ffC10F9A05aF5979F5cd58a989B4989b3",
 } as const;
 
 export const ABIS = {
